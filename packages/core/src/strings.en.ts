@@ -240,6 +240,7 @@ export const en = {
     reminder: "Daily reminder",
     reminderOff: "Off",
     reminderHint: "A notification on your phone at this time, only on days you haven't practised yet.",
+    notificationsOff: "Notifications are turned off for this app, so the reminder can't reach this phone.",
     privacy: "Privacy",
     consentAudio: "Keep my recordings",
     consentImprove: "Use my recordings to improve scoring",

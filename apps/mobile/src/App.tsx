@@ -25,7 +25,16 @@ import { Progress } from "./screens/Progress";
 import { Report } from "./screens/Report";
 import { SignIn } from "./screens/SignIn";
 import { Welcome } from "./screens/Welcome";
-import { ErrorNote, Loading, MeContext, ServicesContext, useApi, type Services } from "./state";
+import {
+  ErrorNote,
+  Loading,
+  MeContext,
+  registerPush,
+  ServicesContext,
+  useApi,
+  useServices,
+  type Services,
+} from "./state";
 import { colors, Icon, Screen, type IconName } from "./ui";
 
 const Stack = createNativeStackNavigator<RootParams>();
@@ -103,6 +112,24 @@ function MeGate() {
   useEffect(() => {
     refresh().catch((e: Error) => setError(e));
   }, [refresh]);
+  // With a daily reminder set and notifications allowed, keep the server's copy of this phone's token
+  // current. Asking for permission happens only when the learner picks a reminder in Account.
+  const { push } = useServices();
+  const wantsReminder = typeof me?.reminder_hour === "number";
+  useEffect(() => {
+    if (!push || !wantsReminder) return;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void push.allowed().then((ok) => {
+      if (!ok || cancelled) return;
+      void registerPush(api, push).catch(() => undefined);
+      stop = push.onToken((token) => void api.registerPushToken(token, push.platform).catch(() => undefined));
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [api, push, wantsReminder]);
   if (error && !me)
     return (
       <Screen>

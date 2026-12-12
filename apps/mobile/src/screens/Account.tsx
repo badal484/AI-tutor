@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth-context";
 import type { TabProps } from "../navigation";
-import { useApi, useMe, useServices } from "../state";
+import { registerPush, useApi, useMe, useServices } from "../state";
 import { Text, View } from "react-native";
 import {
   Avatar,
@@ -40,7 +40,8 @@ export function Account({ navigation }: TabProps<"Account">) {
   const { t } = useTranslation();
   const api = useApi();
   const auth = useAuth();
-  const { share } = useServices();
+  const { share, push, openSettings } = useServices();
+  const [notificationsOff, setNotificationsOff] = useState(false);
   const { me, refresh } = useMe();
   const [name, setName] = useState(me.display_name ?? "");
   const [daily, setDaily] = useState(me.profile.daily_minutes);
@@ -156,11 +157,24 @@ export function Account({ navigation }: TabProps<"Account">) {
           render={(h) => (h === NO_REMINDER ? t("account.reminderOff") : formatHour(h))}
         />
         <Muted>{t("account.reminderHint")}</Muted>
+        {notificationsOff && (
+          <>
+            <Muted style={{ color: colors.warning }}>{t("account.notificationsOff")}</Muted>
+            <Button kind="link" title={t("mobile.openSettings")} onPress={() => void openSettings()} />
+          </>
+        )}
         <Button
           title={t("account.save")}
           onPress={() => {
             setSavedProfile(false);
             void guard(async () => {
+              // Picking a reminder is when the phone asks whether this app may show notifications.
+              if (reminder !== NO_REMINDER && push) {
+                const ok = await push.ask();
+                setNotificationsOff(!ok);
+                // A token that can't be sent now is sent again the next time the app opens.
+                if (ok) await registerPush(api, push).catch(() => undefined);
+              } else setNotificationsOff(false);
               await api.patchProfile({
                 ...(name.trim() ? { display_name: name.trim() } : {}),
                 daily_minutes: daily,

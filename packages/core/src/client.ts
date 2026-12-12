@@ -128,6 +128,9 @@ export class LearnerCoreApi {
   linkPurchase = (receipt: PurchaseReceipt) => this.send<unknown>("POST", "/v1/billing/iap", receipt);
   home = () => this.get<Home>("/v1/home");
   patchProfile = (p: ProfilePatch) => this.send<Me>("PATCH", "/v1/me/profile", p);
+  /** Lets the server send this phone notifications, such as the daily practice reminder. */
+  registerPushToken = (token: string, platform: "ios" | "android" | "web") =>
+    this.send("POST", "/v1/me/push-tokens", { token, platform });
   consent = (kind: ConsentKind, granted: boolean) =>
     this.send("POST", "/v1/me/consents", { kind, granted, policy_version: POLICY_VERSION });
   nextLesson = (mode: Mode) => this.get<LessonPreview>(`/v1/lessons/next?mode=${encodeURIComponent(mode)}`);
