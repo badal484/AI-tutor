@@ -109,7 +109,14 @@ describe("a whole session", () => {
     expect(start.body.remaining_s).toBe(600);
 
     const boot = await bootstrap(sid);
-    expect(boot.body).toMatchObject({ epoch: 1, resume_idx: 0, audio_mode: "stored", fsm_seq: 0, hb_seq: 0 });
+    expect(boot.body).toMatchObject({
+      epoch: 1,
+      resume_idx: 0,
+      audio_mode: "stored",
+      fsm_seq: 0,
+      hb_seq: 0,
+      first_session: true,
+    });
     expect(boot.body.plan.questions.length).toBeGreaterThan(0);
     expect(boot.body.runtime_config.prompt_name).toBe("tutor_live");
 
