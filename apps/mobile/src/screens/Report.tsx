@@ -65,10 +65,18 @@ export function Report({ route }: RootProps<"Report">) {
         </Card>
       </Screen>
     );
-  return <ReportView sessionId={id} report={r.data.report} />;
+  return <ReportView sessionId={id} report={r.data.report} rating={r.data.rating ?? null} />;
 }
 
-function ReportView({ sessionId, report }: { sessionId: string; report: ReportBody }) {
+function ReportView({
+  sessionId,
+  report,
+  rating,
+}: {
+  sessionId: string;
+  report: ReportBody;
+  rating: boolean | null;
+}) {
   const { t } = useTranslation();
   const api = useApi();
   const [why, setWhy] = useState(false);
@@ -129,11 +137,76 @@ function ReportView({ sessionId, report }: { sessionId: string; report: ReportBo
         )}
         {report.failed_answers > 0 && <Muted>{t("report.failed", { count: report.failed_answers })}</Muted>}
       </Card>
+      <RateLesson sessionId={sessionId} initial={rating} />
       <H2>{t("report.answers")}</H2>
       {report.answers.map((a, i) => (
         <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} n={i + 1} />
       ))}
     </Screen>
+  );
+}
+
+/** A thumbs up or down on the whole lesson. The canary guard compares these between releases. */
+function RateLesson({ sessionId, initial }: { sessionId: string; initial: boolean | null }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const [rating, setRating] = useState<boolean | null>(initial);
+  const [asking, setAsking] = useState(initial === null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const rate = async (helpful: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.rateLesson(sessionId, helpful);
+      setRating(helpful);
+      setAsking(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card style={{ gap: 12 }}>
+      {asking ? (
+        <>
+          <View style={{ gap: 2 }}>
+            <H2>{t("report.rateTitle")}</H2>
+            <Muted>{t("report.rateSub")}</Muted>
+          </View>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={styles.grow}>
+              <Button
+                kind="secondary"
+                icon="thumbUp"
+                title={t("report.rateYes")}
+                disabled={busy}
+                onPress={() => void rate(true)}
+              />
+            </View>
+            <View style={styles.grow}>
+              <Button
+                kind="secondary"
+                icon="thumbDown"
+                title={t("report.rateNo")}
+                disabled={busy}
+                onPress={() => void rate(false)}
+              />
+            </View>
+          </View>
+        </>
+      ) : (
+        <View style={styles.between}>
+          <View style={[styles.row, styles.grow, { flexWrap: "nowrap" }]}>
+            <Icon name={rating ? "thumbUp" : "thumbDown"} size={20} color={colors.primary2} />
+            <P style={{ flexShrink: 1 }}>{t(rating ? "report.ratedYes" : "report.ratedNo")}</P>
+          </View>
+          <Button kind="link" title={t("report.rateChange")} onPress={() => setAsking(true)} />
+        </View>
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
+    </Card>
   );
 }
 

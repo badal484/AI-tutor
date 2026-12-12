@@ -178,6 +178,12 @@ describe("a whole session", () => {
     // Variety differences are never shown as corrections.
     expect(rep.body.report.answers[0].corrections).toEqual([]);
     expect(tc.notifier.pushes).toHaveLength(1);
+    // A thumbs down on the whole lesson comes back with the report, and the latest answer wins.
+    expect(rep.body.rating).toBeNull();
+    await request(tc.app).put(`/v1/sessions/${sid}/rating`).set(l.auth).send({ helpful: false }).expect(200);
+    await request(tc.app).put(`/v1/sessions/${sid}/rating`).set(l.auth).send({ helpful: true }).expect(200);
+    const rated = await request(tc.app).get(`/v1/sessions/${sid}/report`).set(l.auth).expect(200);
+    expect(rated.body.rating).toBe(true);
 
     const fsm = await one<{ fsm_state: { part: number } }>(
       tc.core.db,

@@ -2268,3 +2268,47 @@ form.dispute {
     font-size: 0.6rem;
   }
 }
+
+/* A thumbs up or down on the whole lesson, under the score. */
+.rate-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+.rate-card h2 {
+  margin: 0 0 2px;
+  font-size: 1.08rem;
+}
+.rate-card p {
+  margin: 0;
+}
+.rate-actions {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rate-actions button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-2);
+}
+.rate-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--ink-2);
+}
+.rate-done svg {
+  color: var(--brand-2);
+}
+@media (max-width: 520px) {
+  .rate-actions,
+  .rate-actions button {
+    width: 100%;
+  }
+  .rate-actions button {
+    flex: 1;
+  }
+}
