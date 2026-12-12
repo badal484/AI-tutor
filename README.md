@@ -343,6 +343,10 @@ same value; dashboards should take the `max`. Alert rules for all of these, with
 are in `ops/prometheus/alerts.yml`. Two of them need your numbers: the agent pool's tested capacity
 and the daily cost forecast.
 
+Four Grafana dashboards (Live quality, Scoring health, Eval and release, Business) are in
+`ops/grafana`, with provisioning files and the read-only database role they need; its README says how
+to load them.
+
 **Error reports.** With `SENTRY_DSN` set, the API, the worker and the agent send unexpected errors to
 Sentry: 500s with the route, request, session and hashed user ids; workflows that failed every retry;
 outbox rows stuck for 20 attempts; and lessons that hit an unrecoverable pipeline error. The SDK is

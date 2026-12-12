@@ -1,0 +1,30 @@
+# Grafana data sources for the AI tutor dashboards. The dashboards refer to these uids, so keep them.
+# Values come from the Grafana server's environment; nothing here is a secret.
+apiVersion: 1
+datasources:
+  # The Prometheus that scrapes the API's and the worker's /metrics (Grafana Cloud: your stack's
+  # Prometheus endpoint and a token with metrics:read).
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: ${PROMETHEUS_URL}
+    basicAuth: true
+    basicAuthUser: ${PROMETHEUS_USER}
+    secureJsonData:
+      basicAuthPassword: ${PROMETHEUS_TOKEN}
+    jsonData:
+      timeInterval: 30s
+  # A read-only role on the app's Postgres (see ops/grafana/README.md for the grants).
+  - name: Postgres
+    uid: postgres
+    type: grafana-postgresql-datasource
+    url: ${GRAFANA_DB_HOST}
+    user: ${GRAFANA_DB_USER}
+    secureJsonData:
+      password: ${GRAFANA_DB_PASSWORD}
+    jsonData:
+      database: ${GRAFANA_DB_NAME}
+      sslmode: require
+      postgresVersion: 1500
+      timescaledb: false
