@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { App } from "../src/App";
+import type { PurchaseStore, StoreProduct, StorePurchase } from "../src/purchases";
 import type { Services } from "../src/state";
 
 /**
@@ -50,6 +51,31 @@ class SnapshotLesson implements LiveTransport {
   async disconnect() {}
 }
 
+/**
+ * A pretend App Store for the preview: the sheet "succeeds" at once and the sample server turns the
+ * product into an active plan, as the real server does with Apple's signed transaction.
+ */
+class PreviewStore implements PurchaseStore {
+  readonly provider = "apple" as const;
+  private readonly prices: Record<string, string> = {
+    "com.aitutor.plus.month.in": "₹499",
+    "com.aitutor.plus.year.in": "₹3,999",
+  };
+  async products(ids: string[]): Promise<StoreProduct[]> {
+    return ids.filter((id) => this.prices[id]).map((id) => ({ id, price: this.prices[id]! }));
+  }
+  async buy(productId: string): Promise<StorePurchase> {
+    return { productId, receipt: { provider: "apple", transaction_id: productId }, raw: null };
+  }
+  async finish(): Promise<void> {}
+  async owned(): Promise<StorePurchase[]> {
+    return [];
+  }
+  async manage(): Promise<void> {
+    window.alert("On a phone this opens the App Store's subscriptions page.");
+  }
+}
+
 function services(world: ReturnType<typeof createSampleWorld>, auth: FakeAuth, live?: () => LiveTransport) {
   let n = 0;
   const flags = new Map<string, string>();
@@ -67,6 +93,7 @@ function services(world: ReturnType<typeof createSampleWorld>, auth: FakeAuth, l
     share: async () => undefined,
     openSettings: async () => undefined,
     store: { get: async (k) => flags.get(k) ?? null, set: async (k, v) => void flags.set(k, v) },
+    purchases: new PreviewStore(),
   };
   return s;
 }
@@ -147,6 +174,7 @@ const SECTIONS: { title: string; frames: Frame[] }[] = [
       { title: "Progress", note: "Band over time and by skill", state: tab("Progress") },
       { title: "What I remember", note: "Facts, mistakes, skills, settings", state: over("Memory") },
       { title: "Account", note: "Plan, minutes, privacy, data, delete", state: tab("Account") },
+      { title: "Plans", note: "Monthly or yearly, bought through the phone's store", state: over("Plans") },
     ],
   },
 ];
