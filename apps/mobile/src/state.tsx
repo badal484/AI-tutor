@@ -41,6 +41,13 @@ export async function registerPush(api: LearnerCoreApi, push: PushService): Prom
   if (token) await api.registerPushToken(token, push.platform);
 }
 
+/** Unlinks this phone from the account, so its reminders stop reaching the phone; quiet on failure. */
+export async function unregisterPush(api: LearnerCoreApi, push: PushService | undefined): Promise<void> {
+  if (!push) return;
+  const token = await push.token().catch(() => null);
+  if (token) await api.unregisterPushToken(token).catch(() => undefined);
+}
+
 export const ServicesContext = createContext<Services | null>(null);
 export function useServices(): Services {
   const s = useContext(ServicesContext);

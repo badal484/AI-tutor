@@ -533,6 +533,35 @@ describe("memory and account", () => {
     expect(push.asked).toBe(0);
   });
 
+  it("unlinks the phone when the learner signs out, so reminders stop reaching it", async () => {
+    const server = new FakeServer()
+      .on("GET /v1/me", { body: { ...me(), reminder_hour: 19 } })
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("POST /v1/me/push-tokens", { status: 204 })
+      .on("DELETE /v1/me/push-tokens", { status: 204 });
+    const auth = new FakeAuth();
+    await renderApp({ server, auth, push: new FakePush(true) });
+    await fireEvent.press(await screen.findByLabelText(/^Account, tab/));
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(auth.current).toBeNull());
+    expect(server.last("DELETE", "/v1/me/push-tokens")?.body).toEqual({ token: "fcm-token-0001" });
+  });
+
+  it("unlinks the phone on launch when this account has no reminder", async () => {
+    // Someone else may have used this phone with reminders on; their reminders must not land here.
+    const server = new FakeServer()
+      .on("GET /v1/me", { body: { ...me(), reminder_hour: null } })
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("DELETE /v1/me/push-tokens", { status: 204 });
+    await renderApp({ server, push: new FakePush(true) });
+    await waitFor(() =>
+      expect(server.last("DELETE", "/v1/me/push-tokens")?.body).toEqual({ token: "fcm-token-0001" }),
+    );
+    expect(server.last("POST", "/v1/me/push-tokens")).toBeUndefined();
+  });
+
   it("shares the data export and deletes the account only after typing DELETE", async () => {
     let polls = 0;
     const server = signedInServer()

@@ -30,6 +30,7 @@ import {
   Loading,
   MeContext,
   registerPush,
+  unregisterPush,
   ServicesContext,
   useApi,
   useServices,
@@ -115,9 +116,14 @@ function MeGate() {
   // With a daily reminder set and notifications allowed, keep the server's copy of this phone's token
   // current. Asking for permission happens only when the learner picks a reminder in Account.
   const { push } = useServices();
-  const wantsReminder = typeof me?.reminder_hour === "number";
+  const wantsReminder = me ? typeof me.reminder_hour === "number" : undefined;
   useEffect(() => {
-    if (!push || !wantsReminder) return;
+    if (!push || wantsReminder === undefined) return;
+    // No reminder: make sure this phone isn't still linked here, or to someone who used it before.
+    if (!wantsReminder) {
+      void unregisterPush(api, push);
+      return;
+    }
     let stop: (() => void) | undefined;
     let cancelled = false;
     void push.allowed().then((ok) => {

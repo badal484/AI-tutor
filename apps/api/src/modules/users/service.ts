@@ -270,6 +270,14 @@ export class UsersService {
     );
   }
 
+  /**
+   * Forget a phone's token, so the server stops sending to it. Holding the token is what proves the
+   * phone, the same as registering it, so the row goes whichever account it was last linked to.
+   */
+  async unregisterPushToken(token: string): Promise<void> {
+    await this.db.query("delete from push_tokens where token = $1", [token]);
+  }
+
   async requestExport(userId: string): Promise<{ job_id: string }> {
     return this.db.tx(async (q) => {
       const open = await one<{ id: string }>(

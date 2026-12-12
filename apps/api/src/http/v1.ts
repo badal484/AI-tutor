@@ -89,6 +89,17 @@ export function v1Router(d: V1Deps): Router {
       res.status(204).end();
     }),
   );
+  r.delete(
+    "/me/push-tokens",
+    route(async (req, res) => {
+      const b = z
+        .object({ token: z.string().min(10).max(4096) })
+        .strict()
+        .parse(req.body);
+      await d.users.unregisterPushToken(b.token);
+      res.status(204).end();
+    }),
+  );
   r.post(
     "/me/export",
     route(async (req, res) => {

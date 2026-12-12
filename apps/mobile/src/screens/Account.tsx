@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth-context";
 import type { TabProps } from "../navigation";
-import { registerPush, useApi, useMe, useServices } from "../state";
+import { registerPush, unregisterPush, useApi, useMe, useServices } from "../state";
 import { Text, View } from "react-native";
 import {
   Avatar,
@@ -251,7 +251,7 @@ export function Account({ navigation }: TabProps<"Account">) {
         icon="logout"
         color={colors.ink2}
         title={t("nav.signOut")}
-        onPress={() => void auth.signOut()}
+        onPress={() => void unregisterPush(api, push).finally(() => void auth.signOut())}
       />
     </Screen>
   );
