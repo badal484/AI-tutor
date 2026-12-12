@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "lib": ["es2023", "dom"], "types": [] },
+  "include": ["gallery.tsx", "../src/**/*.ts", "../src/**/*.tsx"],
+  "exclude": ["../src/**/*.test.tsx"]
+}

@@ -1,6 +1,11 @@
 import { gate, type AuthClient, type AuthUser, type Me } from "@ai-tutor/core";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { NavigationContainer, type LinkingOptions } from "@react-navigation/native";
+import {
+  DefaultTheme,
+  NavigationContainer,
+  type InitialState,
+  type LinkingOptions,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
@@ -20,9 +25,13 @@ import { Report } from "./screens/Report";
 import { SignIn } from "./screens/SignIn";
 import { Welcome } from "./screens/Welcome";
 import { ErrorNote, Loading, MeContext, ServicesContext, useApi, type Services } from "./state";
-import { colors, Screen } from "./ui";
+import { colors, Icon, Screen, type IconName } from "./ui";
 
 const Stack = createNativeStackNavigator<RootParams>();
+const theme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, primary: colors.primary, background: colors.bg, card: colors.card },
+};
 const Tab = createBottomTabNavigator<TabParams>();
 
 /** Deep links: aitutor://report/<id> opens a report; the sign-in callback is handled by the auth client. */
@@ -33,14 +42,25 @@ export const linking: LinkingOptions<RootParams> = {
   },
 };
 
-/** The learner app. `auth` and `services` are injected so tests run without Supabase, LiveKit or a phone. */
-export function App({ auth, services }: { auth: AuthClient; services: Services }) {
+/**
+ * The learner app. `auth` and `services` are injected so tests run without Supabase, LiveKit or a phone.
+ * `initialState` opens the app on a given screen, for the screen gallery; it turns deep links off.
+ */
+export function App({
+  auth,
+  services,
+  initialState,
+}: {
+  auth: AuthClient;
+  services: Services;
+  initialState?: InitialState;
+}) {
   return (
     <I18nextProvider i18n={i18n}>
       <AuthContext.Provider value={auth}>
         <ServicesContext.Provider value={services}>
           <SignedIn>
-            <NavigationContainer linking={linking}>
+            <NavigationContainer {...(initialState ? { initialState } : { linking })} theme={theme}>
               <MeGate />
             </NavigationContainer>
           </SignedIn>
@@ -92,7 +112,16 @@ function MeGate() {
   const step = gate(me);
   return (
     <MeContext.Provider value={{ me, refresh }}>
-      <Stack.Navigator screenOptions={{ contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Navigator
+        screenOptions={{
+          contentStyle: { backgroundColor: colors.bg },
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.bg },
+          headerTintColor: colors.primary,
+          headerTitleStyle: { fontWeight: "700", color: colors.text },
+          headerBackButtonDisplayMode: "minimal",
+        }}
+      >
         {step === "welcome" ? (
           <Stack.Screen name="Welcome" component={Welcome} options={{ title: t("welcome.title") }} />
         ) : step === "onboarding" ? (
@@ -103,7 +132,7 @@ function MeGate() {
             <Stack.Screen
               name="Live"
               component={Live}
-              options={{ title: t("app.name"), gestureEnabled: false, headerBackVisible: false }}
+              options={{ title: t("app.name"), gestureEnabled: false, headerShown: false }}
             />
             <Stack.Screen name="Report" component={Report} options={{ title: t("report.title") }} />
             <Stack.Screen name="Memory" component={Memory} options={{ title: t("memory.title") }} />
@@ -114,10 +143,34 @@ function MeGate() {
   );
 }
 
+const TAB_ICON: Record<keyof TabParams, IconName> = {
+  Home: "home",
+  Practice: "mic",
+  History: "clock",
+  Progress: "trend",
+  Account: "user",
+};
+
 function Tabs() {
   const { t } = useTranslation();
   return (
-    <Tab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary, tabBarIcon: () => null }}>
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopColor: colors.border,
+          height: 84,
+          paddingTop: 8,
+        },
+        tabBarIcon: ({ color, focused }) => (
+          <Icon name={TAB_ICON[route.name]} size={24} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+        ),
+      })}
+    >
       <Tab.Screen name="Home" component={Home} options={{ title: t("nav.home") }} />
       <Tab.Screen name="Practice" component={Practice} options={{ title: t("nav.practice") }} />
       <Tab.Screen name="History" component={History} options={{ title: t("nav.history") }} />

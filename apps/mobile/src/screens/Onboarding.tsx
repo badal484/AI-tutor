@@ -2,7 +2,9 @@ import { DAILY_MINUTES, GOALS, TARGET_BANDS, VARIETIES, type Goal } from "@ai-tu
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAction, useApi, useMe } from "../state";
-import { Button, Card, ErrorText, Field, Options, Screen } from "../ui";
+import { Button, Card, ErrorText, Field, Options, Screen, type IconName } from "../ui";
+
+const GOAL_ICON: Record<Goal, IconName> = { ielts: "book", interview: "briefcase", everyday: "chat" };
 
 const NO_BAND = 0;
 
@@ -40,12 +42,15 @@ export function Onboarding() {
     <Screen>
       <Card>
         <Field label={t("onboarding.name")} value={name} onChangeText={setName} maxLength={80} />
+      </Card>
+      <Card>
         <Options
           label={t("onboarding.goal")}
           options={GOALS}
           value={goal}
           onChange={setGoal}
           render={(g) => t(`onboarding.goals.${g}`)}
+          icons={(g) => GOAL_ICON[g]}
         />
         {goal === "ielts" && (
           <>
@@ -65,6 +70,8 @@ export function Onboarding() {
             />
           </>
         )}
+      </Card>
+      <Card>
         <Field label={t("onboarding.firstLanguage")} value={lang} onChangeText={setLang} maxLength={40} />
         <Options
           label={t("onboarding.variety")}
@@ -79,9 +86,15 @@ export function Onboarding() {
           value={daily}
           onChange={setDaily}
         />
-        <Button title={t("onboarding.save")} disabled={busy || !examOk} onPress={save} />
-        {error && <ErrorText>{error}</ErrorText>}
       </Card>
+      <Button
+        large
+        iconRight="arrowRight"
+        title={t("onboarding.save")}
+        disabled={busy || !examOk}
+        onPress={save}
+      />
+      {error && <ErrorText>{error}</ErrorText>}
     </Screen>
   );
 }
