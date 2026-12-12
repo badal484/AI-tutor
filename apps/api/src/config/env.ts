@@ -60,6 +60,41 @@ const EnvSchema = z.object({
     .default("true")
     .transform((v) => v === "true"),
 
+  // Database: Supabase Postgres (use the pooler URL) or real Postgres. Without one the API runs on an
+  // embedded PGlite database under DATA_DIR, which needs no server and no keys (local runs only).
+  DATABASE_URL: z.string().default("pglite://./data/db"),
+  DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+  RUN_MIGRATIONS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+
+  // Learner sign-in (Supabase Auth). SUPABASE_URL verifies tokens with the project's signing keys;
+  // SUPABASE_JWT_SECRET is for projects still on the legacy shared secret.
+  SUPABASE_URL: optionalString,
+  SUPABASE_JWT_SECRET: optionalString,
+  SUPABASE_JWT_AUDIENCE: z.string().default("authenticated"),
+
+  // Shared with the voice agent: signs its /internal calls (at least 32 random characters).
+  INTERNAL_SERVICE_SECRET: optionalString,
+
+  // LiveKit (Cloud or self-hosted). Without these the API uses a fake that issues test tokens.
+  LIVEKIT_URL: optionalString,
+  LIVEKIT_API_KEY: optionalString,
+  LIVEKIT_API_SECRET: optionalString,
+  LIVEKIT_AGENT_NAME: z.string().default("tutor-ap-south"),
+
+  // Background jobs: "inline" runs workflows in the API process (local), "hatchet" uses Hatchet with
+  // HATCHET_CLIENT_TOKEN (and HATCHET_CLIENT_HOST_PORT when self-hosted) read by the Hatchet SDK.
+  JOB_RUNNER: z.enum(["inline", "hatchet"]).default("inline"),
+  HATCHET_CLIENT_TOKEN: optionalString,
+  WORKER_SLOTS: z.coerce.number().int().positive().default(20),
+
+  // Transactional email (Resend). Without a key, emails are logged instead of sent.
+  RESEND_API_KEY: optionalString,
+  EMAIL_FROM: z.string().default("AI English Tutor <no-reply@example.com>"),
+  APP_URL: z.string().default("http://localhost:5173"),
+
   FFMPEG_PATH: z.string().default("ffmpeg"),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(25),
 });

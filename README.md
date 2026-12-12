@@ -2,10 +2,16 @@
 
 An AI tutor that scores IELTS-style spoken English answers and helps learners improve.
 
-This first module is the **band scoring test**: the offline pipeline that turns one recorded answer
-into four IELTS Speaking criterion bands, the harness that checks those bands against blind grades
-from trained examiners, and the pages used to collect and grade the 50-answer pilot set. Until the
-harness says the scorer agrees with humans often enough, no overall band is shown to anyone.
+Built so far:
+
+- **Band scoring test:** the offline pipeline that turns one recorded answer into four IELTS Speaking
+  criterion bands, the harness that checks those bands against blind grades from trained examiners,
+  and the pages used to collect and grade the 50-answer pilot set. Until the harness says the scorer
+  agrees with humans often enough, no overall band is shown to anyone.
+- **Backend core:** sign-in with Supabase, the Postgres schema and migrations, the learner API
+  (profile, consents, sessions, reports, progress, disputes, data export and account deletion), the
+  internal API the voice agent calls, and background jobs (scoring, session wrap-up, privacy, sweeps)
+  driven from an outbox, run inline or on Hatchet.
 
 ## What's in the repo
 
@@ -17,6 +23,15 @@ apps/
     src/modules/pilot/        pilot answers, blind grades, consent, file-based store
     src/modules/storage/      audio storage behind one interface: local disk or ImageKit
     src/modules/payments/     the seam for Stripe (interface only; not part of this module)
+    src/modules/sessions/     live session lifecycle: LiveKit rooms, the session lock, agent epochs
+    src/modules/reports/      session reports, progress, disputes, correction feedback
+    src/modules/users/        profile, consents, usage and minutes, export, deletion
+    src/modules/content/      the original question bank, lessons and the lesson planner
+    src/modules/config/       runtime config registry: canary releases and kill switches
+    src/workflows/            background jobs and the events that trigger them
+    src/platform/             outbox, dispatcher, job runner (inline or Hatchet), cron
+    src/http/                 learner routes (/v1), agent routes (/internal), auth, idempotency
+    migrations/               Postgres schema, applied in order on start or by `npm run migrate`
     prompts/                  rubric prompt and band descriptors (versioned by content hash)
     test/                     vitest suite; every provider is mocked, no keys needed
   web/      React (Vite): record, upload and blind-grading pages for the pilot
@@ -44,21 +59,41 @@ npm run dev:web                             # pages on http://localhost:5173
 Make each access code long and random, for example with `openssl rand -hex 24`. Recording and
 grading work without any provider key; scoring needs the keys below.
 
+### Database and background jobs
+
+`DATABASE_URL` picks the database. With no setting the API uses an embedded Postgres (PGlite) under
+`apps/api/data/db`, so everything runs locally without an account; tests use `pglite://memory`. In
+production it is the Supabase connection string (the pooler on port 6543). With `RUN_MIGRATIONS=true`
+the API applies `apps/api/migrations` on start; otherwise run `npm run migrate -w @ai-tutor/api`.
+
+`JOB_RUNNER=inline` (the default) runs background jobs inside the API process, which is fine for
+local work and tests. In production set `JOB_RUNNER=hatchet` with `HATCHET_CLIENT_TOKEN`, and run the
+worker as its own process: `npm run worker -w @ai-tutor/api` (or `node dist/worker.js` in the image).
+Every job is triggered by a row in the `outbox` table, so an event is never lost if a job engine is
+down, and every job records its run in `job_runs`, so a retried event does no work twice.
+
 ## Keys and accounts
 
 All keys come from environment variables (`apps/api/.env` locally, the host's secret settings in
 production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 
-| Setting                                         | What it's for                                         | Needed for                  |
-| ----------------------------------------------- | ----------------------------------------------------- | --------------------------- |
-| `DEEPGRAM_API_KEY`                              | Deepgram speech to text, Nova-3 pre-recorded          | scoring                     |
-| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`       | Azure AI Speech, Pronunciation Assessment             | scoring                     |
-| `GEMINI_API_KEY`                                | Gemini rubric scoring and the answer-relevance check  | scoring                     |
-| `OPENAI_API_KEY`                                | OpenAI as the rubric fallback                         | optional                    |
-| `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT` | private audio storage on ImageKit                     | `STORAGE_PROVIDER=imagekit` |
-| `ADMIN_TOKEN`                                   | the founder: list, score and delete answers           | pilot                       |
-| `RECORDER_TOKEN`                                | the recording page                                    | pilot                       |
-| `GRADER_TOKENS`                                 | one code per trainer, `trainer_a:code,trainer_b:code` | pilot                       |
+| Setting                                                | What it's for                                         | Needed for                  |
+| ------------------------------------------------------ | ----------------------------------------------------- | --------------------------- |
+| `DEEPGRAM_API_KEY`                                     | Deepgram speech to text, Nova-3 pre-recorded          | scoring                     |
+| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`              | Azure AI Speech, Pronunciation Assessment             | scoring                     |
+| `GEMINI_API_KEY`                                       | Gemini rubric scoring and the answer-relevance check  | scoring                     |
+| `OPENAI_API_KEY`                                       | OpenAI as the rubric fallback                         | optional                    |
+| `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`        | private audio storage on ImageKit                     | `STORAGE_PROVIDER=imagekit` |
+| `ADMIN_TOKEN`                                          | the founder: list, score and delete answers           | pilot                       |
+| `RECORDER_TOKEN`                                       | the recording page                                    | pilot                       |
+| `GRADER_TOKENS`                                        | one code per trainer, `trainer_a:code,trainer_b:code` | pilot                       |
+| `DATABASE_URL`                                         | Supabase Postgres connection string                   | production                  |
+| `SUPABASE_URL`                                         | Supabase project URL; sign-in tokens are checked here | learner API                 |
+| `SUPABASE_JWT_SECRET`                                  | only for projects still on the shared JWT secret      | optional                    |
+| `INTERNAL_SERVICE_SECRET`                              | shared by the API and the voice agent, 32+ characters | live sessions               |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud rooms, tokens and webhooks              | live sessions               |
+| `HATCHET_CLIENT_TOKEN`                                 | Hatchet Cloud for background jobs                     | `JOB_RUNNER=hatchet`        |
+| `RESEND_API_KEY`, `EMAIL_FROM`                         | emails (export ready, report ready)                   | optional                    |
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
 falls back silently.
@@ -123,6 +158,29 @@ Cloudflare R2 fits the same `StorageProvider` interface.
 | `POST /v1/pilot/items/:id/labels` | grader          | `{fc, lr, gra, pron, note?}` in half bands                         |
 | `POST /v1/pilot/items/:id/score`  | admin           | score now (`?force=true` reruns every provider)                    |
 | `DELETE /v1/pilot/items/:id`      | admin           | delete an answer and everything linked to it                       |
+
+Learner routes (`/v1`, a Supabase sign-in token as `Authorization: Bearer`):
+
+| Method and path                                | What                                                           |
+| ---------------------------------------------- | -------------------------------------------------------------- |
+| `GET /v1/me`, `PATCH /v1/me/profile`           | the learner, their profile, plan and minutes left              |
+| `POST /v1/me/consents`                         | grant or withdraw audio storage, training or marketing consent |
+| `POST /v1/me/push-tokens`                      | register a device for notifications                            |
+| `POST /v1/me/export`, `GET /v1/me/exports/:id` | a copy of everything we hold, ready within minutes             |
+| `DELETE /v1/me`                                | delete the account (`{"confirm": "DELETE"}`)                   |
+| `GET /v1/home`, `GET /v1/progress`             | the home screen and progress over time                         |
+| `GET /v1/lessons/next`, `GET /v1/placement`    | the next lesson plan and the placement result                  |
+| `POST /v1/sessions`                            | start a live session: a LiveKit room and a join token          |
+| `GET /v1/sessions`, `GET /v1/sessions/:id`     | session history and one session                                |
+| `POST /v1/sessions/:id/end`                    | end a session                                                  |
+| `GET /v1/sessions/:id/report`                  | the report (202 while it is being written)                     |
+| `GET /v1/sessions/:id/turns/:idx/audio`        | play back one of the learner's answers                         |
+| `POST /v1/disputes`                            | question a score; a reviewer looks at it                       |
+| `POST /v1/turns/:id/corrections/:idx/feedback` | mark a correction as helpful or wrong                          |
+
+Agent routes (`/internal/sessions/:id/…`, the service token the API hands the agent): `bootstrap`,
+`turns/:idx/audio`, `turns`, `heartbeat`, `events`, `end`. LiveKit posts room events to
+`POST /webhooks/livekit`. `POST` routes that create things accept an `Idempotency-Key` header.
 
 Errors share one shape: `{"error": {"code", "message", "retryable", "request_id"}}`.
 
