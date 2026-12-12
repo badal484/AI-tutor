@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { App } from "../src/App";
+import { Splash } from "../src/brand";
 import type { PurchaseStore, StoreProduct, StorePurchase } from "../src/purchases";
 import type { Services } from "../src/state";
 
@@ -128,12 +129,14 @@ interface Frame {
   me?: (m: Me) => Me;
   signedOut?: boolean;
   live?: () => LiveTransport;
+  splash?: boolean;
 }
 
 const SECTIONS: { title: string; frames: Frame[] }[] = [
   {
     title: "Getting started",
     frames: [
+      { title: "Splash", note: "The opening screen. It replays here; tap it to skip", splash: true },
       { title: "Sign in", note: "Email code or Google", signedOut: true },
       {
         title: "Before we start",
@@ -195,14 +198,18 @@ function Phone({ frame }: { frame: Frame }) {
             style={{ width: W, height: H }}
           >
             <View style={{ width: W, height: H }}>
-              <App
-                auth={setup.auth}
-                services={setup.svc}
-                {...(frame.state ? { initialState: frame.state } : {})}
-              />
+              {frame.splash ? (
+                <SplashLoop />
+              ) : (
+                <App
+                  auth={setup.auth}
+                  services={setup.svc}
+                  {...(frame.state ? { initialState: frame.state } : {})}
+                />
+              )}
             </View>
           </SafeAreaProvider>
-          <StatusBar dark={frame.title === "Live lesson"} />
+          <StatusBar dark={frame.title === "Live lesson" || Boolean(frame.splash)} />
           <div style={css.home} />
         </div>
       </div>
@@ -214,8 +221,18 @@ function Phone({ frame }: { frame: Frame }) {
   );
 }
 
+/** The splash on repeat: when it fades out, a fresh one starts a moment later. */
+function SplashLoop() {
+  const [round, setRound] = useState(0);
+  return (
+    <View style={{ width: W, height: H, backgroundColor: "#0c0e22" }}>
+      <Splash key={round} onDone={() => window.setTimeout(() => setRound((r) => r + 1), 600)} />
+    </View>
+  );
+}
+
 function StatusBar({ dark }: { dark: boolean }) {
-  const c = dark ? "#ffffff" : "#17181c";
+  const c = dark ? "#ffffff" : "#0e1124";
   return (
     <div style={{ ...css.status, color: c }} aria-hidden="true">
       <span>9:41</span>
@@ -237,7 +254,7 @@ function Gallery() {
   return (
     <main style={css.page}>
       <header style={css.header}>
-        <p style={css.eyebrow}>AI English Tutor · iOS and Android</p>
+        <p style={css.eyebrow}>Fluvera · iOS and Android</p>
         <h1 style={css.h1}>Phone app screens</h1>
         <p style={css.lead}>
           The real phone app screens with sample data. Each phone runs on its own, so you can tap through it:
@@ -268,10 +285,10 @@ const css: Record<string, CSSProperties> = {
     fontWeight: 700,
     letterSpacing: 1.2,
     textTransform: "uppercase",
-    color: "#e8552b",
+    color: "#5b4cf5",
   },
   h1: { fontSize: 40, letterSpacing: -1.2, margin: "8px 0 12px" },
-  lead: { fontSize: 17, lineHeight: 1.6, color: "#3b3d45", margin: 0 },
+  lead: { fontSize: 17, lineHeight: 1.6, color: "#353a55", margin: 0 },
   h2: { fontSize: 22, letterSpacing: -0.4, margin: "0 0 20px" },
   grid: { display: "flex", flexWrap: "wrap", gap: 36 },
   figure: { margin: 0, display: "flex", flexDirection: "column", gap: 14, width: W + 24 },
@@ -279,7 +296,7 @@ const css: Record<string, CSSProperties> = {
     width: W + 24,
     height: H + 24,
     borderRadius: 62,
-    background: "#14161f",
+    background: "#0e1124",
     padding: 12,
     boxSizing: "border-box",
     boxShadow: "0 40px 80px -30px rgba(15,18,34,.45), inset 0 0 0 2px #2b2f3d",
@@ -290,7 +307,7 @@ const css: Record<string, CSSProperties> = {
     height: H,
     borderRadius: 50,
     overflow: "hidden",
-    background: "#f7f5f0",
+    background: "#f5f5fa",
     display: "flex",
     transform: "translateZ(0)",
   },

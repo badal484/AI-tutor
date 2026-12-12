@@ -3,15 +3,16 @@ import {
   FILLED_ICONS,
   formatBand,
   ICON_PATHS,
+  LOGO_BAR_CY,
+  LOGO_BAR_W,
+  LOGO_BARS,
   LOGO_BUBBLE,
-  LOGO_WAVES,
   type Criterion,
   type IconName,
 } from "@ai-tutor/core";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,53 +27,77 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 
 export type { IconName };
 
 /**
- * The same palette as the web app (apps/web/src/styles.css): warm paper, ink and one tangerine accent,
- * so both apps read as one product.
+ * The same palette as the web app (apps/web/src/styles.css): cool paper, deep ink and a violet-to-coral
+ * brand gradient, so both apps read as one product.
  */
 export const colors = {
-  bg: "#f7f5f0",
+  bg: "#f5f5fa",
   card: "#ffffff",
-  surface2: "#f1ede5",
-  text: "#17181c",
-  ink2: "#3b3d45",
-  muted: "#6d6f78",
-  border: "#e7e2d8",
-  borderStrong: "#cfc8ba",
-  primary: "#e8552b",
-  primary2: "#c9441d",
-  primarySoft: "#fdece4",
+  surface2: "#eff0f7",
+  text: "#0e1124",
+  ink2: "#353a55",
+  muted: "#6a6f8a",
+  border: "#e5e6f0",
+  borderStrong: "#cdd0e2",
+  primary: "#5b4cf5",
+  primary2: "#4a3ae0",
+  primarySoft: "#eeecff",
   primaryText: "#ffffff",
-  accent: "#0e7c6b",
-  accentSoft: "#e2f2ee",
-  success: "#138a5a",
-  successSoft: "#e3f4ec",
-  warning: "#b7791f",
-  warningSoft: "#fbf1df",
-  danger: "#d23f3f",
-  dangerSoft: "#fbe9e8",
-  notice: "#fbf1df",
-  selected: "#fdece4",
-  stage: "#141519",
-  stage2: "#24211f",
-  stageInk: "#f3f1ec",
-  stageMuted: "#a29f98",
-  fc: "#e8552b",
-  lr: "#0e7c6b",
-  gra: "#d19a1a",
-  pron: "#8e4ec6",
+  accent: "#0d9488",
+  accentSoft: "#dcf5f2",
+  success: "#12935c",
+  successSoft: "#def6ea",
+  warning: "#c2700c",
+  warningSoft: "#fdf0dc",
+  danger: "#e0294b",
+  dangerSoft: "#fde6ea",
+  notice: "#fdf0dc",
+  selected: "#eeecff",
+  stage: "#0c0e22",
+  stage2: "#1b1e3a",
+  stageInk: "#f4f3ff",
+  stageMuted: "#a3a6c4",
+  fc: "#5b4cf5",
+  lr: "#0d9488",
+  gra: "#e08a00",
+  pron: "#e0457b",
 };
 
-/** Headlines use a serif, like the web app; each platform's own one, so nothing has to be bundled. */
-export const serif = Platform.select({
-  ios: "Georgia",
-  android: "serif",
-  default: "Georgia, 'Times New Roman', serif",
-});
+/** The brand gradient's three stops: violet, purple and coral. */
+export const BRAND_GRADIENT = ["#6a5cff", "#9b4dff", "#ff6b8b"] as const;
+
+/** An id that is unique on the page, for SVG gradient definitions (the web preview shares one DOM). */
+export function useSvgId(prefix: string): string {
+  return prefix + useId().replace(/[^a-zA-Z0-9_-]/g, "");
+}
+
+/** The brand gradient filling its parent, under the parent's content. */
+export function BrandFill({ radius = 0 }: { radius?: number }) {
+  const id = useSvgId("brand");
+  return (
+    <Svg
+      width="100%"
+      height="100%"
+      style={StyleSheet.absoluteFill}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0.6">
+          <Stop offset="0" stopColor={BRAND_GRADIENT[0]} />
+          <Stop offset="0.5" stopColor={BRAND_GRADIENT[1]} />
+          <Stop offset="1" stopColor={BRAND_GRADIENT[2]} />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" rx={radius} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
 
 export type Tone = "brand" | "accent" | "success" | "warning" | "danger" | "muted";
 export const TONES: Record<Tone, { fg: string; bg: string }> = {
@@ -85,11 +110,19 @@ export const TONES: Record<Tone, { fg: string; bg: string }> = {
 };
 
 const shadow: ViewStyle = {
-  shadowColor: "#17181c",
-  shadowOpacity: 0.04,
-  shadowRadius: 18,
+  shadowColor: "#2a2478",
+  shadowOpacity: 0.08,
+  shadowRadius: 22,
+  shadowOffset: { width: 0, height: 10 },
+  elevation: 3,
+};
+/** The coloured glow under the main buttons. */
+const glow: ViewStyle = {
+  shadowColor: "#5b4cf5",
+  shadowOpacity: 0.35,
+  shadowRadius: 16,
   shadowOffset: { width: 0, height: 8 },
-  elevation: 2,
+  elevation: 6,
 };
 
 export const styles = StyleSheet.create({
@@ -109,14 +142,14 @@ export const styles = StyleSheet.create({
     gap: 12,
     ...shadow,
   },
-  h1: { fontSize: 30, fontWeight: "600", fontFamily: serif, color: colors.text, letterSpacing: -0.4 },
-  h2: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
+  h1: { fontSize: 30, fontWeight: "800", color: colors.text, letterSpacing: -0.9 },
+  h2: { fontSize: 18, fontWeight: "800", color: colors.text, letterSpacing: -0.4 },
   p: { fontSize: 16, color: colors.ink2, lineHeight: 23 },
   strong: { fontWeight: "700", color: colors.text },
   muted: { fontSize: 14, color: colors.muted, lineHeight: 20 },
   eyebrow: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "800",
     color: colors.muted,
     letterSpacing: 1.1,
     textTransform: "uppercase",
@@ -155,11 +188,11 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   lg: { minHeight: 58, paddingVertical: 16, paddingHorizontal: 28 },
-  // The one main action on a screen: ink, pill-shaped, no glow.
-  primary: { backgroundColor: colors.text },
-  // Starting to speak.
-  accent: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: "transparent", borderColor: colors.borderStrong },
+  // The one main action on a screen: brand violet with a soft glow.
+  primary: { backgroundColor: colors.primary, ...glow },
+  // Starting to speak: the full brand gradient.
+  accent: { backgroundColor: colors.primary, ...glow },
+  secondary: { backgroundColor: colors.card, borderColor: colors.borderStrong },
   danger: { backgroundColor: colors.danger },
   ghost: { backgroundColor: "transparent" },
   // Google's own button style, as its sign-in branding asks.
@@ -177,7 +210,7 @@ export const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
   btnText: { fontSize: 16, fontWeight: "700", letterSpacing: -0.1 },
-  band: { fontSize: 44, fontWeight: "600", fontFamily: serif, color: colors.text, letterSpacing: -0.5 },
+  band: { fontSize: 44, fontWeight: "800", color: colors.text, letterSpacing: -1.2 },
   option: {
     borderWidth: 1.5,
     borderColor: colors.border,
@@ -187,6 +220,17 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  lessonCard: {
+    flexGrow: 1,
+    flexBasis: 150,
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    padding: 16,
+    gap: 8,
+    ...shadow,
+  },
   optionText: { fontSize: 15, fontWeight: "600", color: colors.ink2 },
   pill: {
     flexDirection: "row",
@@ -359,10 +403,9 @@ export function GoogleG({ size = 20 }: { size?: number }) {
   );
 }
 
-/** The app's mark: a speech bubble with sound waves. */
+/** The app's mark: a speech bubble with sound waves, on the brand gradient. */
 export function Logo({ size = 36, light = false }: { size?: number; light?: boolean }) {
-  const bg = light ? "#ffffff" : colors.primary;
-  const fg = light ? colors.primary : "#ffffff";
+  const id = useSvgId("logo");
   return (
     <Svg
       width={size}
@@ -371,9 +414,26 @@ export function Logo({ size = 36, light = false }: { size?: number; light?: bool
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Rect width={32} height={32} rx={9} fill={bg} />
-      <Path d={LOGO_BUBBLE} fill={fg} />
-      <Path d={LOGO_WAVES} stroke={bg} strokeWidth={1.8} strokeLinecap="round" />
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={BRAND_GRADIENT[0]} />
+          <Stop offset="0.55" stopColor={BRAND_GRADIENT[1]} />
+          <Stop offset="1" stopColor={BRAND_GRADIENT[2]} />
+        </LinearGradient>
+      </Defs>
+      <Rect width={32} height={32} rx={9} fill={light ? "#ffffff" : `url(#${id})`} />
+      <Path d={LOGO_BUBBLE} fill={light ? colors.primary : "#ffffff"} />
+      {LOGO_BARS.map((bar) => (
+        <Rect
+          key={bar.cx}
+          x={bar.cx - LOGO_BAR_W / 2}
+          y={LOGO_BAR_CY - bar.h / 2}
+          width={LOGO_BAR_W}
+          height={bar.h}
+          rx={LOGO_BAR_W / 2}
+          fill={light ? "#ffffff" : `url(#${id})`}
+        />
+      ))}
     </Svg>
   );
 }
@@ -399,6 +459,9 @@ export function Ring({
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const f = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
+  const id = useSvgId("ring");
+  // The brand colour draws as the brand gradient; any other colour stays solid.
+  const brand = color === colors.primary;
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg
@@ -408,13 +471,22 @@ export function Ring({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
+        {brand && (
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={BRAND_GRADIENT[0]} />
+              <Stop offset="0.55" stopColor={BRAND_GRADIENT[1]} />
+              <Stop offset="1" stopColor={BRAND_GRADIENT[2]} />
+            </LinearGradient>
+          </Defs>
+        )}
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
         {f > 0 && (
           <Circle
             cx={size / 2}
             cy={size / 2}
             r={r}
-            stroke={color}
+            stroke={brand ? `url(#${id})` : color}
             strokeWidth={stroke}
             fill="none"
             strokeLinecap="round"
@@ -471,35 +543,55 @@ export function Pill({
   );
 }
 
-/** A rounded square holding one icon. */
-export function Tile({ icon, tone = "brand", size = 44 }: { icon: IconName; tone?: Tone; size?: number }) {
+/** A rounded square holding one icon; `grad` fills it with the brand gradient. */
+export function Tile({
+  icon,
+  tone = "brand",
+  size = 44,
+  grad = false,
+}: {
+  icon: IconName;
+  tone?: Tone;
+  size?: number;
+  grad?: boolean;
+}) {
   const c = TONES[tone];
+  const radius = size * 0.32;
   return (
     <View
-      style={[styles.tile, { width: size, height: size, borderRadius: size * 0.32, backgroundColor: c.bg }]}
+      style={[
+        styles.tile,
+        { width: size, height: size, borderRadius: radius, backgroundColor: c.bg },
+        grad && glow,
+      ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.48)} color={c.fg} strokeWidth={2} />
+      {grad && <BrandFill radius={radius} />}
+      <Icon name={icon} size={Math.round(size * 0.48)} color={grad ? "#ffffff" : c.fg} strokeWidth={2} />
     </View>
   );
 }
 
-/** A soft gradient panel, as on the web app's lesson card. */
+/**
+ * The dark brand panel, as on the web app's lesson card: deep navy lit by a violet glow from the top
+ * left and a coral one from the bottom right.
+ */
 export function Gradient({
   children,
   style,
-  from = colors.stage,
-  to = colors.stage2,
-  id = "g",
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
-  from?: string;
-  to?: string;
-  /** Unique per screen, so two gradients on one page don't share a definition. */
+  /** Kept for existing callers; ids are now generated, so two panels never share a definition. */
   id?: string;
 }) {
+  const id = useSvgId("panel");
   return (
-    <View style={[{ borderRadius: 26, overflow: "hidden", padding: 22, gap: 14 }, style]}>
+    <View
+      style={[
+        { borderRadius: 26, overflow: "hidden", padding: 22, gap: 14, backgroundColor: colors.stage },
+        style,
+      ]}
+    >
       <Svg
         width="100%"
         height="100%"
@@ -508,14 +600,18 @@ export function Gradient({
         importantForAccessibility="no-hide-descendants"
       >
         <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={from} />
-            <Stop offset="1" stopColor={to} />
-          </LinearGradient>
+          <RadialGradient id={`${id}a`} cx="0" cy="0" r="1">
+            <Stop offset="0" stopColor={BRAND_GRADIENT[0]} stopOpacity={0.75} />
+            <Stop offset="1" stopColor={BRAND_GRADIENT[0]} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id={`${id}b`} cx="1" cy="1" r="0.9">
+            <Stop offset="0" stopColor={BRAND_GRADIENT[2]} stopOpacity={0.6} />
+            <Stop offset="1" stopColor={BRAND_GRADIENT[2]} stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${id})`} />
-        <Circle cx="100%" cy="100%" r="150" fill={colors.primary} opacity={0.22} />
-        <Circle cx="100%" cy="100%" r="90" fill={colors.primary} opacity={0.18} />
+        <Rect width="100%" height="100%" fill={colors.stage} />
+        <Rect width="100%" height="100%" fill={`url(#${id}a)`} />
+        <Rect width="100%" height="100%" fill={`url(#${id}b)`} />
       </Svg>
       {children}
     </View>
@@ -538,12 +634,14 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: colors.primarySoft,
+        backgroundColor: colors.primary,
         alignItems: "center",
         justifyContent: "center",
+        overflow: "hidden",
       }}
     >
-      <Text style={{ fontSize: size * 0.38, fontWeight: "800", color: colors.primary }}>{initials}</Text>
+      <BrandFill radius={size / 2} />
+      <Text style={{ fontSize: size * 0.38, fontWeight: "800", color: "#ffffff" }}>{initials}</Text>
     </View>
   );
 }
@@ -642,6 +740,7 @@ export function Button({
         disabled && styles.disabled,
       ]}
     >
+      {kind === "accent" && <BrandFill radius={large ? 29 : 25} />}
       {kind === "google" ? (
         <GoogleG size={20} />
       ) : (

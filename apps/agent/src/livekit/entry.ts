@@ -115,7 +115,7 @@ export async function runSession(
     llmProvider: llms?.[0] ? providerName(llms[0]) : b.runtime_config.llm_primary,
   });
   const agent = new TutorAgent({
-    instructions: "You are a friendly AI English tutor.",
+    instructions: "You are Fluvera, a friendly AI English tutor.",
     tools: {
       flag_error: llm.tool({
         description: TOOL_DESCRIPTIONS.flag_error,

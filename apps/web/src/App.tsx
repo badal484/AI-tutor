@@ -39,7 +39,7 @@ export function PilotApp() {
   return (
     <main className="pilot">
       <header>
-        <h1>AI Tutor scoring pilot</h1>
+        <h1>Fluvera scoring pilot</h1>
         <nav>
           {TABS.map((t) => (
             <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined}>

@@ -8,7 +8,7 @@ import {
   type Overall,
 } from "@ai-tutor/core";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { TabProps } from "../navigation";
 import { Show, useApi, useAsync } from "../state";
 import {
@@ -32,6 +32,14 @@ import {
 } from "../ui";
 
 const DAY_MS = 86_400_000;
+
+/** The lessons a learner can pick on Home, besides the one suggested for today, with their colours. */
+const LESSONS: { mode: Mode; tone: Tone }[] = [
+  { mode: "ielts_coach", tone: "brand" },
+  { mode: "ielts_mock", tone: "danger" },
+  { mode: "interview", tone: "warning" },
+  { mode: "everyday", tone: "accent" },
+];
 
 export const MODE_ICON: Record<Mode, IconName> = {
   ielts_coach: "book",
@@ -119,7 +127,8 @@ export function Home({ navigation }: TabProps<"Home">) {
               <View style={[styles.row, { gap: 12, flexWrap: "nowrap" }]}>
                 <Stat
                   icon="flame"
-                  tone="accent"
+                  tone="brand"
+                  grad
                   value={String(h.streak_days)}
                   label={h.streak_days > 0 ? t("home.streak", { count: h.streak_days }) : t("home.noStreak")}
                 />
@@ -132,6 +141,29 @@ export function Home({ navigation }: TabProps<"Home">) {
                   }
                 />
               </View>
+
+              {mode !== "placement" && (
+                <View style={{ gap: 12 }}>
+                  <Text style={styles.h2} accessibilityRole="header">
+                    {t("home.moreLessons")}
+                  </Text>
+                  <View style={[styles.row, { gap: 12, alignItems: "stretch" }]}>
+                    {LESSONS.filter((l) => l.mode !== mode).map((l) => (
+                      <Pressable
+                        key={l.mode}
+                        accessibilityRole="button"
+                        accessibilityLabel={t(`modes.${l.mode}`)}
+                        onPress={() => navigation.navigate("Practice", { mode: l.mode })}
+                        style={({ pressed }) => [styles.lessonCard, pressed && styles.pressed]}
+                      >
+                        <Tile icon={MODE_ICON[l.mode]} tone={l.tone} size={40} />
+                        <Text style={[styles.strong, { fontSize: 15 }]}>{t(`modes.${l.mode}`)}</Text>
+                        <Muted>{t(`modeHelp.${l.mode}`)}</Muted>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              )}
 
               {examDays !== null && examDays >= 0 && (
                 <Card style={[styles.listRow, { gap: 14 }]}>
@@ -199,10 +231,22 @@ export function BandRing({ overall, size = 120 }: { overall: Overall | null; siz
   );
 }
 
-function Stat({ icon, tone, value, label }: { icon: IconName; tone: Tone; value: string; label: string }) {
+function Stat({
+  icon,
+  tone,
+  value,
+  label,
+  grad = false,
+}: {
+  icon: IconName;
+  tone: Tone;
+  value: string;
+  label: string;
+  grad?: boolean;
+}) {
   return (
     <Card style={{ flex: 1, gap: 10, padding: 16 }}>
-      <Tile icon={icon} tone={tone} size={40} />
+      <Tile icon={icon} tone={tone} size={40} grad={grad} />
       <Text style={{ fontSize: 26, fontWeight: "800", color: colors.text }}>{value}</Text>
       <Muted>{label}</Muted>
     </Card>

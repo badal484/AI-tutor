@@ -1,4 +1,4 @@
-# AI English speaking tutor
+# Fluvera: AI English speaking tutor
 
 An AI tutor that scores IELTS-style spoken English answers and helps learners improve.
 
@@ -68,6 +68,16 @@ npm install
 npm test            # the API, agent and web test suites
 npm run lint && npm run typecheck && npm run build
 ```
+
+See the learner app with sample data, no keys or sign-in needed:
+
+```bash
+npm run demo          # the web app on http://localhost:5173/demo.html
+npm run demo:phone    # every phone screen in a browser (run npm install in apps/mobile first)
+```
+
+Without keys, the real app (`npm run dev:web`) shows only the sign-in page, because everything after
+it needs Supabase and the API. The demo runs the same screens on a fake API with a sample learner.
 
 Run the pilot tools locally:
 
@@ -188,7 +198,7 @@ rewrite rule). Set the API's `CORS_ORIGIN` to the app's address.
 
 ### A preview with sample data
 
-`npm run build:demo -w @ai-tutor/web` builds `apps/web/dist-demo/`: the same screens running on
+`npm run demo` serves it locally; `npm run build:demo -w @ai-tutor/web` builds `apps/web/dist-demo/`: the same screens running on
 an in-page fake API with a sample learner, and a scripted lesson in place of the voice call. It
 needs no keys or API, so it can be put on any static host to show the app. It never talks to
 Supabase, LiveKit or the API.

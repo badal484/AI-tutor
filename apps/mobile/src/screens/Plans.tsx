@@ -26,7 +26,6 @@ import {
   P,
   PageHead,
   Screen,
-  serif,
   styles,
 } from "../ui";
 
@@ -146,7 +145,7 @@ function Picker({
       <View style={styles.gap}>
         <Card>
           <Eyebrow>{t("billing.yourPlan")}</Eyebrow>
-          <Text style={[styles.h2, { fontFamily: serif }]}>{planLabel(current.plan_code ?? "plus")}</Text>
+          <Text style={[styles.h2, { fontWeight: "800" }]}>{planLabel(current.plan_code ?? "plus")}</Text>
           {current.status === "past_due" && <ErrorText>{t("billing.pastDue")}</ErrorText>}
           {current.cancel_at ? (
             <Muted>{t("billing.ends", { date: formatDate(current.cancel_at) })}</Muted>
@@ -197,9 +196,9 @@ function Picker({
         const each = (n: number) => (p.interval === "year" ? Math.round(n / 12) : n);
         return (
           <Card key={p.code} style={{ borderColor: colors.text, borderWidth: 1.5 }}>
-            <Text style={[styles.h2, { fontFamily: serif }]}>{p.name}</Text>
+            <Text style={[styles.h2, { fontWeight: "800" }]}>{p.name}</Text>
             <View style={[styles.row, { alignItems: "baseline", gap: 6 }]}>
-              <Text style={{ fontFamily: serif, fontSize: 36, fontWeight: "600", color: colors.text }}>
+              <Text style={{ fontSize: 36, fontWeight: "800", letterSpacing: -1, color: colors.text }}>
                 {(productId && data.prices[productId]) || formatMoney(p.price_minor, p.currency)}
               </Text>
               <Muted>{t(p.interval === "year" ? "billing.perYear" : "billing.perMonth")}</Muted>

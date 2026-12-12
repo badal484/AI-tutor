@@ -46,7 +46,20 @@ export const ICON_PATHS = {
 export type IconName = keyof typeof ICON_PATHS;
 export const FILLED_ICONS: ReadonlySet<IconName> = new Set<IconName>(["play", "google"]);
 
-/** The app's mark, on a 32px grid: a speech bubble with sound waves. */
+/**
+ * Fluvera's mark, on a 32px grid: a rounded speech bubble holding a voice level of four bars. The
+ * bars are separate shapes so the animated logo can make them "talk".
+ */
 export const LOGO_BUBBLE =
-  "M9 10.5h14a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-6.5L11 25v-3.5H9A2.5 2.5 0 0 1 6.5 19v-6A2.5 2.5 0 0 1 9 10.5z";
-export const LOGO_WAVES = "M12 15v2M15 13.5v5M18 14.5v3M21 15.5v1";
+  "M11.5 7h9a6.5 6.5 0 0 1 6.5 6.5v3a6.5 6.5 0 0 1-6.5 6.5h-5.6l-4.4 3.5c-.7.55-1.6.05-1.6-.8v-3.2A6.5 6.5 0 0 1 5 16.5v-3A6.5 6.5 0 0 1 11.5 7z";
+/** The voice bars inside the bubble: centre x and height, all centred on LOGO_BAR_CY. */
+export const LOGO_BARS: readonly { cx: number; h: number }[] = [
+  { cx: 11.5, h: 4.5 },
+  { cx: 14.5, h: 9 },
+  { cx: 17.5, h: 6.5 },
+  { cx: 20.5, h: 3.5 },
+];
+export const LOGO_BAR_W = 2.2;
+export const LOGO_BAR_CY = 15;
+/** The brand gradient: violet to purple to coral. */
+export const BRAND_STOPS = ["#6a5cff", "#9b4dff", "#ff6b8b"] as const;
