@@ -144,6 +144,7 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                                                          | LiveKit Cloud rooms, tokens and webhooks                     | live sessions               |
 | `HATCHET_CLIENT_TOKEN`                                                                                          | Hatchet Cloud for background jobs                            | `JOB_RUNNER=hatchet`        |
 | `RESEND_API_KEY`, `EMAIL_FROM`                                                                                  | emails (export ready, report ready)                          | optional                    |
+| `FCM_SERVICE_ACCOUNT_JSON`                                                                                      | phone notifications (practice and trial reminders)           | optional                    |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES`                                                   | Stripe Checkout, the customer portal, webhooks and refunds   | web payments                |
 | `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_ROOT_CERTS`, `APPLE_PRODUCTS` | App Store purchases and Server Notifications V2              | iPhone payments             |
 | `GOOGLE_PLAY_PACKAGE`, `GOOGLE_PLAY_SERVICE_ACCOUNT`, `GOOGLE_PLAY_PRODUCTS`                                    | Google Play purchases, refunds and status checks             | Android payments            |
@@ -264,6 +265,32 @@ as a private file on ImageKit, served only through signed URLs that expire after
 ImageKit's list of accepted non-image files includes m4a but not wav, so audio is archived as m4a
 (AAC, 96 kbps, mono, 16 kHz) and decoded back to WAV for scoring. Another provider such as
 Cloudflare R2 fits the same `StorageProvider` interface.
+
+Recordings follow the consent rules from the design. With the "keep my recordings" consent, audio
+is deleted 90 days after its session, except a recording kept in a graded evaluation set while the
+learner's "help improve the tutor" consent is on. Without it, audio is only held in a temporary
+folder until the answer is scored, and anything left there is deleted after a day. The
+`audio_retention` job runs every hour and deletes in batches of 500.
+
+## Reminders and notifications
+
+Two hourly jobs send reminders, never during a learner's quiet hours:
+
+- **Practice reminders** (`practice_reminders`): a learner who picks a reminder time in Account gets
+  one notification at that hour of their own day, only on days they haven't practised yet, with the
+  number of reviews waiting.
+- **Trial reminders** (`trial_reminders`): two days before a free trial turns into a paid plan, the
+  learner gets an email and a notification with the date and the price, and where to cancel.
+
+Each reminder is sent at most once, recorded in `notification_log`. Email goes through Resend when
+`RESEND_API_KEY` is set. Phone notifications go through Firebase Cloud Messaging when
+`FCM_SERVICE_ACCOUNT_JSON` is set; without either, the message is logged instead.
+
+To set up FCM: in the Firebase console, add the Android and iOS apps with the same ids as the phone
+app, upload the APNs key under Cloud Messaging for iOS, then create a service account key under
+Project settings, Service accounts. Put the whole JSON file (or the file base64-encoded) in
+`FCM_SERVICE_ACCOUNT_JSON` for the API and the worker. Tokens that Firebase reports as no longer
+valid are removed automatically.
 
 ## Payments and the admin console
 

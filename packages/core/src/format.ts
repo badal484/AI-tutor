@@ -3,6 +3,9 @@ export const formatBand = (b: number | null | undefined) =>
   b === null || b === undefined ? "–" : b.toFixed(1);
 export const formatDate = (iso: string, locale?: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(iso));
+/** An hour of the day in the reader's clock style: 6 PM, or 18 in a 24-hour locale. */
+export const formatHour = (hour: number, locale?: string) =>
+  new Intl.DateTimeFormat(locale, { hour: "numeric" }).format(new Date(2000, 0, 1, hour));
 export const formatDateTime = (iso: string, locale?: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 

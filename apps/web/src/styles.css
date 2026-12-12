@@ -2312,3 +2312,8 @@ form.dispute {
     flex: 1;
   }
 }
+
+/* A field's helper line sits under its control in plain weight. */
+label .hint {
+  font-weight: 400;
+}

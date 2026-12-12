@@ -98,6 +98,8 @@ const EnvSchema = z.object({
 
   // Transactional email (Resend). Without a key, emails are logged instead of sent.
   RESEND_API_KEY: optionalString,
+  // Firebase service account key (the JSON, or the JSON in base64) for push to Android, iOS and web.
+  FCM_SERVICE_ACCOUNT_JSON: optionalString,
   EMAIL_FROM: z.string().default("AI English Tutor <no-reply@example.com>"),
   APP_URL: z.string().default("http://localhost:5173"),
 

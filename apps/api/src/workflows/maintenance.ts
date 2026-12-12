@@ -3,9 +3,12 @@ import type { JobInput, WorkflowDef } from "../platform/jobs.js";
 import type { Db } from "../db/db.js";
 import { MIN_COHORT } from "../modules/memory/mastery.js";
 import type { WorkflowDeps } from "./deps.js";
+import { sendPracticeReminders, sendTrialReminders } from "../modules/notifications/reminders.js";
+import { enforceAudioRetention } from "./privacy.js";
 
 const minuteKey = (d: Date) => d.toISOString().slice(0, 16);
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+const hourKey = (d: Date) => d.toISOString().slice(0, 13);
 
 /** Scheduled jobs. Crons are UTC (Hatchet runs crons in UTC); the IST time is in each comment. */
 export function maintenanceWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
@@ -18,6 +21,36 @@ export function maintenanceWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
       concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
       crons: ["*/5 * * * *"],
       run: () => sweepSessions(d.db, d.now()),
+    },
+    {
+      // Every hour on the hour: practice reminders at each learner's chosen local hour.
+      name: "practice_reminders",
+      idemKey: () => hourKey(d.now()),
+      retries: 2,
+      timeoutSeconds: 900,
+      concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
+      crons: ["0 * * * *"],
+      run: () => sendPracticeReminders({ db: d.db, notifier: d.notifier, now: d.now, appUrl: d.appUrl }),
+    },
+    {
+      // Every hour at :10: tell learners two days ahead that their free trial ends.
+      name: "trial_reminders",
+      idemKey: () => hourKey(d.now()),
+      retries: 2,
+      timeoutSeconds: 600,
+      concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
+      crons: ["10 * * * *"],
+      run: () => sendTrialReminders({ db: d.db, notifier: d.notifier, now: d.now, appUrl: d.appUrl }),
+    },
+    {
+      // Every hour at :40: delete recordings past 90 days and temporary ones scoring left behind.
+      name: "audio_retention",
+      idemKey: () => hourKey(d.now()),
+      retries: 2,
+      timeoutSeconds: 900,
+      concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
+      crons: ["40 * * * *"],
+      run: () => enforceAudioRetention(d),
     },
     {
       // 02:00 IST: keep three months of turns and usage_ledger partitions ahead.

@@ -21,6 +21,7 @@ import { LlmPlanPhraser, MemoryPlanner } from "./modules/memory/planner.js";
 import { LearnerMemory } from "./modules/memory/service.js";
 import { GateService } from "./modules/releases/gate.js";
 import { LogNotifier, ResendNotifier, type Notifier } from "./modules/notifications/notifier.js";
+import { CombinedNotifier, FcmPushSender, parseServiceAccount } from "./modules/notifications/fcm.js";
 import { ReportsService } from "./modules/reports/service.js";
 import type { LearnerCards } from "./modules/sessions/card.js";
 import {
@@ -65,6 +66,16 @@ export interface Core {
 
 /** How long a built scoring pipeline is used before live.json and the prompts are read again. */
 const PIPELINE_TTL_MS = 5 * 60_000;
+
+/** Email through Resend and push through FCM, each logged instead when its key is unset. */
+export function buildNotifier(env: Env): Notifier {
+  const log = new LogNotifier();
+  const mailer = env.RESEND_API_KEY ? new ResendNotifier(env.RESEND_API_KEY, env.EMAIL_FROM) : log;
+  const pusher = env.FCM_SERVICE_ACCOUNT_JSON
+    ? new FcmPushSender(parseServiceAccount(env.FCM_SERVICE_ACCOUNT_JSON))
+    : log;
+  return new CombinedNotifier(pusher, mailer);
+}
 
 export interface CoreOverrides {
   db?: Db;
@@ -134,9 +145,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     o.planner ?? new MemoryPlanner(memory, phraserLlm ? new LlmPlanPhraser(phraserLlm) : null, now);
   const cards = o.cards ?? memory;
   const livekit = o.livekit ?? buildLiveKit(env);
-  const notifier =
-    o.notifier ??
-    (env.RESEND_API_KEY ? new ResendNotifier(env.RESEND_API_KEY, env.EMAIL_FROM) : new LogNotifier());
+  const notifier = o.notifier ?? buildNotifier(env);
 
   // The pipeline is rebuilt every few minutes, so a calibration the shadow guard promoted (or a new
   // live.json) reaches every process without a restart. A failed rebuild keeps the last good one.

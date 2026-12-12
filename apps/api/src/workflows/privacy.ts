@@ -224,3 +224,47 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
 
   return [consent, deleteUser, exportUser];
 }
+
+/** How long a recording is kept with audio_storage consent (LLD storage lifecycle). */
+export const AUDIO_RETENTION_DAYS = 90;
+/** A recording without audio_storage consent lives until scoring, and never longer than this. */
+const TMP_AUDIO_MAX_MS = 86_400_000;
+const RETENTION_BATCH = 500;
+
+/**
+ * The audio lifecycle in the app itself, so it holds whatever storage provider is used (ImageKit has no
+ * lifecycle rules). Recordings older than 90 days are deleted unless the answer is in a grading set and
+ * its learner allows model improvement; a temporary recording (no audio consent) that scoring never
+ * removed is deleted after a day. Each run handles one batch of each, oldest first.
+ */
+export async function enforceAudioRetention(d: Pick<WorkflowDeps, "db" | "storage" | "now">) {
+  const now = d.now();
+  const cutoff = new Date(now.getTime() - AUDIO_RETENTION_DAYS * 86_400_000);
+  const { rows: old } = await d.db.query<{ id: string; audio_key: string; audio_file_id: string | null }>(
+    `select t.id, t.audio_key, t.audio_file_id from turns t
+      where t.audio_key is not null and t.audio_key not like 'tmp/%' and t.session_created_at < $1
+        and not (
+          exists (select 1 from eval_items i where i.turn_id = t.id)
+          and coalesce((select c.granted from consents c where c.user_id = t.user_id and c.kind = 'model_improvement'
+                         order by c.created_at desc limit 1), false))
+      order by t.session_created_at limit ${RETENTION_BATCH}`,
+    [cutoff],
+  );
+  const { rows: stray } = await d.db.query<{ id: string; audio_key: string; audio_file_id: string | null }>(
+    `select id, audio_key, audio_file_id from turns
+      where audio_key like 'tmp/%' and created_at < $1 order by created_at limit ${RETENTION_BATCH}`,
+    [new Date(now.getTime() - TMP_AUDIO_MAX_MS)],
+  );
+  let failed = 0;
+  for (const t of [...old, ...stray]) {
+    try {
+      await d.storage.delete({ key: t.audio_key, fileId: t.audio_file_id ?? undefined });
+      await d.db.query("update turns set audio_key = null, audio_file_id = null where id = $1", [t.id]);
+    } catch (err) {
+      failed++;
+      logger.warn({ err: (err as Error).message, turn: t.id }, "recording not deleted; next run retries");
+    }
+  }
+  if (stray.length) logger.warn({ count: stray.length }, "temporary recordings outlived scoring; deleted");
+  return { expired: old.length, temporary: stray.length, failed };
+}
