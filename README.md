@@ -279,6 +279,27 @@ last 15 minutes. Support staff can look up learners, grant minutes and refund up
 $12); larger refunds, costs, config, releases and disputes need an admin; graders only see the blind
 grading queue. Every change writes an audit row in the same transaction.
 
+In the web app, learners see their plans at `/plans` (linked from Account and the sidebar). Choosing a
+plan opens Stripe Checkout, which comes back to `/account?billing=success`; a card plan is changed or
+cancelled on Stripe's portal, and a plan bought on a phone points to that phone's store.
+
+The staff console is the same web app at `/admin`. Staff sign in with Google, then with an
+authenticator app (turn on **Authentication > Multi-factor > TOTP** in Supabase; the console walks a
+new staff member through scanning the QR code). It shows only the pages the role allows:
+
+| Page      | Who            | What                                                                    |
+| --------- | -------------- | ----------------------------------------------------------------------- |
+| Learners  | support, admin | search, plan and minutes, give extra minutes, refund card payments      |
+| Grading   | grader, admin  | blind grading, one answer at a time, with the AI score hidden           |
+| Disputes  | admin          | uphold or reject a learner's challenge, with a note                     |
+| Releases  | admin          | propose, approve (asks for a fresh code) and roll back                  |
+| Settings  | admin          | edit `app_config` as JSON, with a reason, caught if someone saved first |
+| Costs     | admin          | provider spend by provider, day or kind, and learners over budget       |
+| Audit log | admin          | every staff change with the before and after                            |
+
+To make someone staff, set their role once they have signed in: `update users set role = 'admin'
+where email = 'you@example.com';`.
+
 ## API
 
 | Method and path                   | Who             | What                                                               |

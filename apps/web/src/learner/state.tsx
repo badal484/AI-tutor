@@ -8,6 +8,8 @@ export interface Services {
   api: LearnerApi;
   live: () => LiveTransport;
   now?: () => number;
+  /** Leaves the app for a payment page; tests pass a spy instead of the real page change. */
+  goTo?: (url: string) => void;
 }
 
 export const ServicesContext = createContext<Services | null>(null);

@@ -1,5 +1,7 @@
 import { ApiFailure } from "./errors";
 import type {
+  BillingPlans,
+  PurchaseReceipt,
   ConsentKind,
   DisputeReason,
   Home,
@@ -111,6 +113,19 @@ export class LearnerCoreApi {
   }
 
   me = () => this.get<Me>("/v1/me");
+  billingPlans = () => this.get<BillingPlans>("/v1/billing/plans");
+  /** A Stripe Checkout link for the plan; the page then goes there to pay. */
+  checkout = (planCode: string, idempotencyKey: string) =>
+    this.send<{ url: string }>(
+      "POST",
+      "/v1/billing/checkout",
+      { plan_code: planCode },
+      { "idempotency-key": idempotencyKey },
+    );
+  /** Stripe's customer portal, to change the card or cancel a card subscription. */
+  billingPortal = () => this.send<{ url: string }>("POST", "/v1/billing/portal");
+  /** Report an App Store or Google Play purchase so the server can confirm it with the store. */
+  linkPurchase = (receipt: PurchaseReceipt) => this.send<unknown>("POST", "/v1/billing/iap", receipt);
   home = () => this.get<Home>("/v1/home");
   patchProfile = (p: ProfilePatch) => this.send<Me>("PATCH", "/v1/me/profile", p);
   consent = (kind: ConsentKind, granted: boolean) =>

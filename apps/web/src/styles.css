@@ -219,6 +219,17 @@ a {
   color: var(--muted);
   text-decoration: none;
 }
+.plan-chip .chip-link {
+  justify-self: start;
+  margin-top: 4px;
+  color: var(--brand-2);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.plan-chip .chip-link:hover {
+  text-decoration: underline;
+}
 .plan-chip strong {
   color: var(--ink);
   font-size: 0.95rem;
@@ -1323,6 +1334,124 @@ button.choice[aria-checked="true"] {
 .ticks .icon {
   color: var(--success);
   margin-top: 2px;
+}
+
+/* ---- Plans and billing ------------------------------------------------------------------------ */
+
+.plans {
+  display: grid;
+  gap: 20px;
+  max-width: 880px;
+}
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.segmented button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 600;
+  box-shadow: none;
+}
+.segmented button:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.segmented button[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 1px var(--line);
+}
+.save-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.tier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.tier {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.tier.featured {
+  border-color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.tier h2 {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.35rem;
+}
+.tier .price {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 2.4rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.tier .price span {
+  margin-left: 6px;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.tier .ticks {
+  flex: 1;
+}
+.plan-current {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: auto 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.current-plan {
+  max-width: 560px;
+}
+.notice.success {
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .segmented {
+    justify-self: stretch;
+  }
+  .segmented button {
+    flex: 1;
+  }
+  .tier {
+    padding: 20px;
+  }
 }
 
 /* ---- Live lesson: an immersive dark stage ------------------------------------------------------- */

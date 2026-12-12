@@ -11,6 +11,7 @@ import { Home } from "./pages/Home.js";
 import { Live } from "./pages/Live.js";
 import { Memory } from "./pages/Memory.js";
 import { Onboarding } from "./pages/Onboarding.js";
+import { Plans } from "./pages/Plans.js";
 import { Practice } from "./pages/Practice.js";
 import { Progress } from "./pages/Progress.js";
 import { Report } from "./pages/Report.js";
@@ -54,6 +55,7 @@ export function LearnerApp({ auth, services }: { auth: AuthClient; services?: Se
                   <Route path="progress" element={<Progress />} />
                   <Route path="memory" element={<Memory />} />
                   <Route path="account" element={<Account />} />
+                  <Route path="plans" element={<Plans />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
@@ -164,6 +166,9 @@ function Shell() {
             </div>
             <Bar value={me.minutes.remaining_seconds} max={me.minutes.allowance_seconds} />
             <span>{t("home.minutesLabel")}</span>
+            <NavLink to="/plans" className="chip-link">
+              {me.plan.code === "free" ? t("billing.seePlans") : t("billing.manage")}
+            </NavLink>
           </div>
           <div className="user-row">
             <Avatar name={me.display_name ?? me.email} />

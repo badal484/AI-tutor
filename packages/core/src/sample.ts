@@ -1,4 +1,6 @@
 import type {
+  BillingPlan,
+  BillingPlans,
   Caption,
   LiveHandlers,
   LiveTransport,
@@ -33,6 +35,48 @@ export function createSampleWorld(opts: { me?: (m: Me) => Me } = {}) {
     },
     { exam_date: iso(now + 45 * DAY).slice(0, 10), target_band: 7 },
   );
+
+  const PLANS: BillingPlan[] = [
+    {
+      code: "plus_month_in",
+      name: "Plus",
+      price_minor: 49_900,
+      interval: "month",
+      voice_minutes: 300,
+      mock_tests: 8,
+    },
+    {
+      code: "plus_year_in",
+      name: "Plus, yearly",
+      price_minor: 399_900,
+      interval: "year",
+      voice_minutes: 3_600,
+      mock_tests: 96,
+    },
+  ].map((p) => ({
+    ...p,
+    interval: p.interval as "month" | "year",
+    currency: "INR",
+    features: {},
+    stripe: true,
+    apple_product_id: null,
+    google_product_id: null,
+  }));
+  let subscription: { code: string; end: number } | null = null;
+  const billing = (): BillingPlans => ({
+    region: "IN",
+    current: subscription
+      ? {
+          plan_code: subscription.code,
+          provider: "stripe",
+          status: "active",
+          period_end: iso(subscription.end),
+          cancel_at: null,
+          can_manage_on_web: true,
+        }
+      : null,
+    plans: PLANS,
+  });
 
   const QUESTIONS = [
     "Let's talk about where you live. Do you live in a house or an apartment?",
@@ -336,7 +380,26 @@ export function createSampleWorld(opts: { me?: (m: Me) => Me } = {}) {
     .on("POST /v1/disputes", { status: 201, body: { id: "d1" } })
     .on("POST /v1/me/export", { status: 202, body: { job_id: "export1" } })
     .on("GET /v1/me/exports/export1", { body: { note: "In the real app this file holds all your data." } })
-    .on("DELETE /v1/me", { status: 202, body: { job_id: "u1" } });
+    .on("DELETE /v1/me", { status: 202, body: { job_id: "u1" } })
+    .on("GET /v1/billing/plans", () => ({ body: billing() }))
+    .on("POST /v1/billing/checkout", (c) => {
+      // The preview has no card step: choosing a plan acts as if Stripe took the payment and came back.
+      const code = (c.body as { plan_code: string }).plan_code;
+      const plan = PLANS.find((p) => p.code === code)!;
+      subscription = { code, end: now + (plan.interval === "year" ? 365 : 30) * DAY };
+      const allowance = Math.round(plan.voice_minutes / (plan.interval === "year" ? 12 : 1)) * 60;
+      current = {
+        ...current,
+        plan: { code, status: "active", provider: "stripe", period_end: iso(subscription.end) },
+        minutes: {
+          ...current.minutes,
+          allowance_seconds: allowance,
+          remaining_seconds: allowance - current.minutes.used_seconds,
+        },
+      };
+      return { status: 201, body: { url: "https://demo.invalid/account?billing=success" } };
+    })
+    .on("POST /v1/billing/portal", { status: 201, body: { url: "https://demo.invalid/plans" } });
 
   /** Ends a preview lesson: its report shows as "being written" for a few seconds, then appears. */
   function finish(id: string) {
