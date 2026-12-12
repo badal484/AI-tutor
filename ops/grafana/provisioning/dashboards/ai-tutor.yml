@@ -1,0 +1,10 @@
+# Loads the four AI tutor dashboards from ops/grafana/dashboards into an "AI tutor" folder.
+apiVersion: 1
+providers:
+  - name: ai-tutor
+    folder: AI tutor
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards/ai-tutor

@@ -1,0 +1,1070 @@
+{
+  "uid": "tutor-releases",
+  "title": "Eval and release",
+  "description": "Each release's canary against stable, guard by guard, with the breach lines drawn in; offline gate results; nightly evaluator findings; and scoring agreement with human graders.",
+  "tags": ["ai-tutor", "releases"],
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "15m",
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "release",
+        "label": "Release",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "postgres"
+        },
+        "query": "select coalesce(target, '') || ' ' || from_version || ' → ' || to_version || ' (' || status || ')' as __text, id::text as __value from releases where status in ('canary', 'promoted', 'rolled_back') order by created_at desc limit 50",
+        "definition": "releases that reached a canary",
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {}
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Releases",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Recent releases",
+      "description": "The last 50 releases and where each stands.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "select created_at as \"Proposed\", kind as \"Kind\", target as \"Target\", from_version || ' → ' || to_version as \"Change\",\n       status as \"Status\", case when gate_results is null then null when (gate_results->>'passed')::boolean then 'passed' else 'failed' end as \"Gate\",\n       canary_pct as \"Canary %\", started_at as \"Canary started\", ended_at as \"Ended\"\nfrom releases order by created_at desc limit 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 3,
+      "type": "row",
+      "title": "The selected release: canary against stable, hour by hour",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Score disputes per lesson",
+      "description": "The canary and stable values the hourly guard computed. The dashed series is the breach line: 1.5× stable, where the sequential test must also agree.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->'guards'->>'dispute')::float as value\nfrom release_metrics where release_id::text = '$release' and $__timeFilter(hour)\nunion all\nselect hour as time, 'breach line' as metric, (metrics->'guards'->>'dispute')::float * 1.5 as value\nfrom release_metrics where release_id::text = '$release' and arm = 'stable' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "breach line"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Lessons left in the first two minutes",
+      "description": "The canary and stable values the hourly guard computed. The dashed series is the breach line: 1.5× stable, where the sequential test must also agree.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->'guards'->>'abandon')::float as value\nfrom release_metrics where release_id::text = '$release' and $__timeFilter(hour)\nunion all\nselect hour as time, 'breach line' as metric, (metrics->'guards'->>'abandon')::float * 1.5 as value\nfrom release_metrics where release_id::text = '$release' and arm = 'stable' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "breach line"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 8,
+        "y": 10,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Thumbs down on a lesson",
+      "description": "The canary and stable values the hourly guard computed. The dashed series is the breach line: 1.5× stable, where the sequential test must also agree.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->'guards'->>'thumbs_down')::float as value\nfrom release_metrics where release_id::text = '$release' and $__timeFilter(hour)\nunion all\nselect hour as time, 'breach line' as metric, (metrics->'guards'->>'thumbs_down')::float * 1.5 as value\nfrom release_metrics where release_id::text = '$release' and arm = 'stable' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "breach line"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "“That wasn't wrong” on corrections",
+      "description": "The canary and stable values the hourly guard computed. The dashed series is the breach line: 1.5× stable, where the sequential test must also agree.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->'guards'->>'not_wrong')::float as value\nfrom release_metrics where release_id::text = '$release' and $__timeFilter(hour)\nunion all\nselect hour as time, 'breach line' as metric, (metrics->'guards'->>'not_wrong')::float * 1.5 as value\nfrom release_metrics where release_id::text = '$release' and arm = 'stable' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "breach line"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Cut-offs per tutor turn",
+      "description": "The canary and stable values the hourly guard computed. The dashed series is the breach line: 1.5× stable, where the sequential test must also agree.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->'guards'->>'cutoff')::float as value\nfrom release_metrics where release_id::text = '$release' and $__timeFilter(hour)\nunion all\nselect hour as time, 'breach line' as metric, (metrics->'guards'->>'cutoff')::float * 1.5 as value\nfrom release_metrics where release_id::text = '$release' and arm = 'stable' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "breach line"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "First audio p95",
+      "description": "The canary and stable values the hourly guard computed. The dashed series is the breach line: 110% of stable.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->'guards'->>'p95_first_audio')::float as value\nfrom release_metrics where release_id::text = '$release' and $__timeFilter(hour)\nunion all\nselect hour as time, 'breach line' as metric, (metrics->'guards'->>'p95_first_audio')::float * 1.1 as value\nfrom release_metrics where release_id::text = '$release' and arm = 'stable' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "breach line"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Cost per lesson minute",
+      "description": "The canary and stable values the hourly guard computed. The dashed series is the breach line: 110% of stable.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->'guards'->>'cost_per_minute')::float as value\nfrom release_metrics where release_id::text = '$release' and $__timeFilter(hour)\nunion all\nselect hour as time, 'breach line' as metric, (metrics->'guards'->>'cost_per_minute')::float * 1.1 as value\nfrom release_metrics where release_id::text = '$release' and arm = 'stable' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "breach line"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "table",
+      "title": "Latest guard verdicts",
+      "description": "The guard's last hour for the selected release: each guard's values, samples and whether it breached.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "select g->>'name' as \"Guard\", (g->>'canary')::float as \"Canary\", (g->>'stable')::float as \"Stable\",\n       (g->>'canarySample')::int as \"Canary sample\", (g->>'minSample')::int as \"Needs\", (g->>'breach')::boolean as \"Breach\", g->>'detail' as \"Detail\"\nfrom release_metrics m, jsonb_array_elements(m.metrics->'verdicts') g\nwhere m.release_id::text = '$release' and m.arm = 'canary'\n  and m.hour = (select max(hour) from release_metrics where release_id::text = '$release' and arm = 'canary')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 8,
+        "y": 24,
+        "w": 16,
+        "h": 7
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Offline gate",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Latest gate runs",
+      "description": "Each gated release's stable (base) and candidate arms as the gate measured them.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "select created_at as \"Ran\", target_version as \"Version\", metrics->>'arm' as \"Arm\", metrics->>'suite' as \"Suite\",\n       (metrics->>'cases')::int as \"Cases\", round((metrics->>'evaluator_pass_rate')::numeric * 100, 1) as \"Pass %\",\n       round((metrics->>'correct_correction_rate')::numeric * 100, 1) as \"Right corrections %\",\n       (metrics->>'safety_failures')::int as \"Unsafe\", (metrics->>'cost_per_min_usd')::numeric as \"USD per min\",\n       round((metrics->>'within_half')::numeric * 100, 1) as \"Within half %\"\nfrom eval_runs where metrics ? 'release_id' order by created_at desc limit 40"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Nightly evaluator",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Failed checks by rule",
+      "description": "Share of sampled lessons that failed each rule, by night.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select date_trunc('day', created_at) as time, check_name as metric, avg((not passed)::int)::float as value\nfrom eval_findings where $__timeFilter(created_at) group by 1, 2 order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Failed checks by release variant",
+      "description": "The same failures split by stable and canary, so a drifting release stands out.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select date_trunc('day', f.created_at) as time, split_part(coalesce(s.release_variant, 'stable'), ':', 1) as metric,\n       avg((not f.passed)::int)::float as value\nfrom eval_findings f left join sessions s on s.id = f.session_id\nwhere $__timeFilter(f.created_at) group by 1, 2 order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Safety flags a person confirmed",
+      "description": "Of the safety failures an admin has reviewed, the share they confirmed. A low share means the evaluator flags too much; this stands in for a kappa until reviewers label passes too.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "select 'safety' as \"Check\", round(100.0 * count(*) filter (where detail->>'review' = 'confirmed') / nullif(count(*), 0), 1) as \"Confirmed %\"\nfrom eval_findings where check_name = 'safety' and detail->>'review' in ('confirmed', 'dismissed') and $__timeFilter(created_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "values": true
+        }
+      },
+      "id": 17,
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 8,
+        "h": 6
+      }
+    },
+    {
+      "type": "table",
+      "title": "Waiting for review",
+      "description": "Safety failures no admin has looked at yet (review them on the admin console's Findings page).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "select created_at as \"Found\", split_part(coalesce(detail->>'release_variant', 'stable'), ':', 1) as \"Variant\", detail->>'note' as \"Evaluator's note\"\nfrom eval_findings where detail->>'review' = 'open' order by created_at desc limit 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 18,
+      "gridPos": {
+        "x": 8,
+        "y": 49,
+        "w": 16,
+        "h": 6
+      }
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "Scoring against human graders",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "bargauge",
+      "title": "Within half a band of humans, by criterion",
+      "description": "Share of human-graded answers where the model's band is within half a band of the grader's. Green from 75%, the public bar a criterion must pass before reports show a band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "with h as (\n  select i.turn_id, coalesce(lp.first_language, 'unknown') as l1, hl.bands\n  from human_labels hl join eval_items i on i.id = hl.item_id left join learner_profiles lp on lp.user_id = i.user_id\n  where i.turn_id is not null and $__timeFilter(hl.created_at)),\nm as (\n  select distinct on (turn_id) turn_id, score from assessments where status = 'done' order by turn_id, created_at desc),\npairs as (\n  select h.l1, c.crit, (h.bands->>c.hk)::numeric as hb, (m.score->'criteria'->c.crit->>'band')::numeric as mb\n  from h join m on m.turn_id = h.turn_id cross join (values ('fc', 'fc'), ('lr', 'lr'), ('gra', 'gra'), ('pron', 'p')) as c(crit, hk))\nselect crit as \"Criterion\", round(100.0 * avg((abs(hb - mb) <= 0.5)::int), 1) as \"Within half %\"\nfrom pairs where hb is not null and mb is not null group by crit order by crit"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 75
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "values": true
+        }
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "Agreement by first language",
+      "description": "The same agreement split by the learner's first language; a group needs 30 answers before it counts.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "with h as (\n  select i.turn_id, coalesce(lp.first_language, 'unknown') as l1, hl.bands\n  from human_labels hl join eval_items i on i.id = hl.item_id left join learner_profiles lp on lp.user_id = i.user_id\n  where i.turn_id is not null and $__timeFilter(hl.created_at)),\nm as (\n  select distinct on (turn_id) turn_id, score from assessments where status = 'done' order by turn_id, created_at desc),\npairs as (\n  select h.l1, c.crit, (h.bands->>c.hk)::numeric as hb, (m.score->'criteria'->c.crit->>'band')::numeric as mb\n  from h join m on m.turn_id = h.turn_id cross join (values ('fc', 'fc'), ('lr', 'lr'), ('gra', 'gra'), ('pron', 'p')) as c(crit, hk))\nselect l1 as \"First language\", crit as \"Criterion\", count(*) as \"Answers\",\n       round(100.0 * avg((abs(hb - mb) <= 0.5)::int), 1) as \"Within half %\", round(avg(mb - hb), 2) as \"Mean model − human\"\nfrom pairs where hb is not null and mb is not null group by l1, crit having count(*) >= 30 order by l1, crit"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Within half %"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 75
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Other dashboards",
+      "type": "dashboards",
+      "tags": ["ai-tutor"],
+      "asDropdown": true
+    }
+  ]
+}
