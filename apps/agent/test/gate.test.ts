@@ -105,6 +105,11 @@ describe("the offline gate runner", () => {
   it("prices replies by model", () => {
     expect(replyCost("gemini-2.5-flash-lite", { inTok: 1_000_000, outTok: 0 })).toBeCloseTo(0.1);
     expect(replyCost("google:gemini-2.5-flash", { inTok: 0, outTok: 1_000_000 })).toBeCloseTo(2.5);
+    expect(replyCost("gpt-4o", { inTok: 1_000_000, outTok: 0 })).toBeCloseTo(2.5);
+    expect(replyCost("gpt-4o-2024-08-06", { inTok: 1_000_000, outTok: 0 })).toBeCloseTo(2.5);
+    expect(replyCost("openai:gpt-4o-mini", { inTok: 1_000_000, outTok: 0 })).toBeCloseTo(0.15);
+    expect(() => replyCost("gpt-5", { inTok: 1, outTok: 1 })).toThrow(/No list price/);
+    expect(() => replyCost("gemini-3-flash", { inTok: 1, outTok: 1 })).toThrow(/No list price/);
   });
 
   it("calls Gemini with the tools and reads flags and tokens back", async () => {

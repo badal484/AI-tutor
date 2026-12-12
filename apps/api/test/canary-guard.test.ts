@@ -142,6 +142,19 @@ describe("the guards", () => {
       [],
     );
     expect(pricey.find((x) => x.name === "cost_per_minute")?.breach).toBe(true);
+    // Unpriced usage isn't free: those sessions drop out, and the priced ones still show the rise.
+    const partlyUnpriced = evaluateGuards(
+      {
+        sessions: [...arm("u", 200, 200, { cost_usd: null }), ...arm("p", 100, 100, { cost_usd: 0.2 })],
+        latency: [],
+      },
+      stable,
+      0,
+      [],
+    );
+    const c = partlyUnpriced.find((x) => x.name === "cost_per_minute");
+    expect(c?.canarySample).toBe(1000);
+    expect(c?.breach).toBe(true);
   });
 
   it("rolls back on one confirmed safety failure", () => {

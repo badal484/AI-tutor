@@ -13,6 +13,7 @@ import {
 } from "react-native-iap";
 import { Platform } from "react-native";
 import { config } from "./config";
+import { pickOffer, splitPlayId, type PlayOffer } from "./play";
 import type { PurchaseStore, StoreProduct, StorePurchase } from "./purchases";
 
 const provider = Platform.OS === "ios" ? "apple" : "google_play";
@@ -47,18 +48,47 @@ export class IapStore implements PurchaseStore {
     w.done(p, e);
   }
 
+  /** Play offer tokens by the server's product id ("productId:basePlanId"). */
+  private offers = new Map<string, string>();
+
   async products(ids: string[]): Promise<StoreProduct[]> {
     if (!ids.length) return [];
     await this.connect();
-    const found = (await fetchProducts({ skus: ids, type: "subs" })) ?? [];
-    return (found as { id: string; displayPrice: string }[]).map((p) => ({
-      id: p.id,
-      price: p.displayPrice,
-    }));
+    if (provider === "apple") {
+      const found = (await fetchProducts({ skus: ids, type: "subs" })) ?? [];
+      return (found as { id: string; displayPrice: string }[]).map((p) => ({
+        id: p.id,
+        price: p.displayPrice,
+      }));
+    }
+    const skus = [...new Set(ids.map((id) => splitPlayId(id).productId))];
+    const found = ((await fetchProducts({ skus, type: "subs" })) ?? []) as {
+      id: string;
+      displayPrice: string;
+      subscriptionOffers?: PlayOffer[] | null;
+    }[];
+    const out: StoreProduct[] = [];
+    for (const id of ids) {
+      const { productId, basePlanId } = splitPlayId(id);
+      const product = found.find((p) => p.id === productId);
+      const offer = product && pickOffer(product.subscriptionOffers ?? [], basePlanId);
+      if (!product || !offer?.offerTokenAndroid) continue;
+      this.offers.set(id, offer.offerTokenAndroid);
+      out.push({ id, price: offer.displayPrice || product.displayPrice });
+    }
+    return out;
   }
 
-  async buy(productId: string, accountId: string): Promise<StorePurchase | null> {
+  async buy(id: string, accountId: string): Promise<StorePurchase | null> {
     await this.connect();
+    // On Android the purchase names the Play product, and Play needs the base plan's offer token.
+    const { productId } = provider === "apple" ? { productId: id } : splitPlayId(id);
+    let offerToken = this.offers.get(id);
+    if (provider === "google_play" && !offerToken) {
+      await this.products([id]);
+      offerToken = this.offers.get(id);
+      if (!offerToken) throw new Error(`Google Play has no offer for ${id}`);
+    }
     const result = new Promise<StorePurchase | null>((resolve, reject) => {
       this.waiting = { productId, done: (p, e) => (e ? reject(e) : resolve(p)) };
     });
@@ -68,7 +98,11 @@ export class IapStore implements PurchaseStore {
       type: "subs",
       request: {
         apple: { sku: productId, appAccountToken: accountId },
-        google: { skus: [productId], obfuscatedAccountId: accountId },
+        google: {
+          skus: [productId],
+          obfuscatedAccountId: accountId,
+          ...(offerToken ? { subscriptionOffers: [{ sku: productId, offerToken }] } : {}),
+        },
       },
     });
     return result;
@@ -86,7 +120,10 @@ export class IapStore implements PurchaseStore {
   async manage(productId?: string): Promise<void> {
     await deepLinkToSubscriptions(
       provider === "google_play"
-        ? { packageNameAndroid: config.androidPackage, ...(productId ? { skuAndroid: productId } : {}) }
+        ? {
+            packageNameAndroid: config.androidPackage,
+            ...(productId ? { skuAndroid: splitPlayId(productId).productId } : {}),
+          }
         : {},
     );
   }

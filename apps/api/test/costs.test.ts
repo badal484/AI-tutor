@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
-import { GeminiJsonLlm } from "../src/modules/assessment/providers/llm.js";
+import { GeminiEmbedder, GeminiJsonLlm } from "../src/modules/assessment/providers/llm.js";
 import { DEFAULT_UNIT_COSTS_USD, lookupUnitCost, normalizeProvider } from "../src/modules/usage/prices.js";
 import { metered } from "../src/modules/usage/service.js";
 import { registry } from "../src/platform/metrics.js";
@@ -212,6 +212,39 @@ describe("what a lesson costs", () => {
       ["all", 2000, 0.005],
       ["free", 2000, 0.005],
     ]);
+  });
+
+  it("writes a usage batch once even when two copies arrive at different moments", async () => {
+    tc = await makeCore();
+    const learner = await adultLearner(tc);
+    const uses: MeteredUse[] = [
+      { kind: "llm_in_tok", provider: "google", model: "gemini-2.5-flash", quantity: 10 },
+    ];
+    const who = { userId: learner.id, reason: "dup" };
+    const [a, b] = await Promise.all([
+      tc.core.usage.recordUses(tc.core.db, who, "run-1", uses),
+      tc.core.usage.recordUses(tc.core.db, who, "run-1", uses),
+    ]);
+    tc.clock.advance(60_000);
+    const c = await tc.core.usage.recordUses(tc.core.db, who, "run-1", uses);
+    expect(a + b + c).toBe(1);
+    const r = await tc.core.db.query("select 1 from usage_ledger where reason = 'dup'");
+    expect(r.rows).toHaveLength(1);
+  });
+
+  it("meters the embeddings used to check an answer is on topic", async () => {
+    const emb = new GeminiEmbedder("key", "gemini-embedding-001");
+    (emb as unknown as { client: unknown }).client = {
+      models: { embedContent: async () => ({ embeddings: [{ values: [1, 0] }, { values: [0, 1] }] }) },
+    };
+    const uses: MeteredUse[] = [];
+    await collectUsage(uses, () => emb.embed(["a".repeat(40), "b".repeat(41)]));
+    expect(uses).toEqual([
+      { kind: "llm_in_tok", provider: "gemini", model: "gemini-embedding-001", quantity: 21 },
+    ]);
+    expect(lookupUnitCost(DEFAULT_UNIT_COSTS_USD, "gemini", "gemini-embedding-001", "llm_in_tok")).toBe(
+      0.15e-6,
+    );
   });
 
   it("writes what a job used even when the job fails", async () => {

@@ -727,8 +727,15 @@ export class SessionsService {
     const obj = { key: t.audio_key, fileId: t.audio_file_id ?? undefined };
     const url = await this.d.storage.signedUrl(obj, 300);
     if (url) return { url };
-    return { body: await this.d.storage.get(obj) };
+    return { body: await this.d.storage.get(obj), contentType: audioType(t.audio_key) };
   }
+}
+
+/** The playback type for a stored answer, from the extension uploadTurnAudio gave its key. */
+export function audioType(key: string): string {
+  if (key.endsWith(".wav")) return "audio/wav";
+  if (key.endsWith(".m4a")) return "audio/mp4";
+  return "audio/webm";
 }
 
 /**

@@ -23,3 +23,13 @@ describe("web helpers", () => {
     expect(extensionFor("audio/mp4")).toBe("m4a");
   });
 });
+
+describe("the pilot pages' colours", () => {
+  it("keep their own light text colours, so dark mode can't put pale labels on white cards", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("./pilot.css", import.meta.url), "utf8");
+    const pilot = /\.pilot \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const v of ["--ink", "--ink-2", "--surface", "--line"])
+      expect(pilot).toMatch(new RegExp(`${v}:\\s*#`));
+  });
+});

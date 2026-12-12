@@ -54,7 +54,8 @@ export interface SessionSignals {
   corrections: number;
   not_wrong: number;
   helpful: boolean | null;
-  cost_usd: number;
+  /** Null when any of the session's usage has no unit price yet: its cost isn't known. */
+  cost_usd: number | null;
 }
 
 export interface LatencySample {
@@ -198,10 +199,12 @@ export function evaluateGuards(
     breach: enoughTurns && lastTwo.length === 2 && overIn.length === 2,
   });
 
-  // Cost per minute, cumulative.
+  // Cost per minute, cumulative, over the sessions whose usage is all priced: an unpriced row would
+  // otherwise count as free and hide a cost rise.
   const cost = (a: ArmData) => {
-    const minutes = a.sessions.reduce((n, s) => n + s.billable_s, 0) / 60;
-    const usd = a.sessions.reduce((n, s) => n + s.cost_usd, 0);
+    const priced = a.sessions.filter((s) => s.cost_usd !== null);
+    const minutes = priced.reduce((n, s) => n + s.billable_s, 0) / 60;
+    const usd = priced.reduce((n, s) => n + (s.cost_usd ?? 0), 0);
     return { minutes, perMin: minutes > 0 ? usd / minutes : null };
   };
   const cc = cost(canary);
@@ -252,7 +255,8 @@ const SESSIONS_SQL = `
     (select count(*) from disputes d where d.kind = 'correction' and d.reason <> 'helpful'
        and d.turn_id in (select t.id from turns t where t.session_id = s.id))::int as not_wrong,
     (select r.helpful from session_ratings r where r.session_id = s.id) as helpful,
-    (select coalesce(sum(l.quantity * l.unit_cost_usd), 0)::float8 from usage_ledger l
+    (select case when bool_or(l.unit_cost_usd is null) then null
+                 else coalesce(sum(l.quantity * l.unit_cost_usd), 0)::float8 end from usage_ledger l
       where l.session_id = s.id and l.at >= $1) as cost_usd
   from sessions s
   where s.created_at >= $1 and s.created_at < $2 and s.status = 'ended'`;
@@ -277,7 +281,7 @@ async function loadArm(
   return {
     sessions: sessions.rows.map((r) => ({
       ...r,
-      cost_usd: Number(r.cost_usd),
+      cost_usd: r.cost_usd === null ? null : Number(r.cost_usd),
       billable_s: Number(r.billable_s),
     })),
     latency: latency.rows.map((r) => ({ hour: r.hour, e2e: Number(r.e2e) })),

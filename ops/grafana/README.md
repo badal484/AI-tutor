@@ -64,6 +64,8 @@ grant select (id, turn_id, user_id) on eval_items to grafana_ro;
 grant select (user_id, first_language) on learner_profiles to grafana_ro;
 grant select (id, subscription_id, provider, amount_minor, currency, tax_minor, fee_minor, status, created_at)
   on payments to grafana_ro;
+-- Refunds by amount only, so a partly refunded payment counts what was kept.
+grant select (payment_id, amount_minor, status) on refunds to grafana_ro;
 ```
 
 On Supabase, use the session pooler's host and port and keep `sslmode: require`.

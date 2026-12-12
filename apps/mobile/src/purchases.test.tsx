@@ -1,5 +1,6 @@
 import type { BillingPlan, BillingPlans } from "@ai-tutor/core";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { pickOffer, splitPlayId } from "./play";
 import { FakeServer, FakeStore, me, renderApp } from "./testkit";
 
 const plan = (over: Partial<BillingPlan>): BillingPlan => ({
@@ -146,5 +147,24 @@ describe("plans on the phone", () => {
     expect(screen.queryByRole("button", { name: /^Choose/ })).toBeNull();
     expect(screen.getByText("This plan isn't on sale in the app yet.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Restore purchases" })).toBeNull();
+  });
+});
+
+describe("Google Play base plans", () => {
+  const offers = [
+    { id: "intro", basePlanIdAndroid: "monthly", offerTokenAndroid: "tok-intro", displayPrice: "₹99" },
+    { id: "monthly", basePlanIdAndroid: "monthly", offerTokenAndroid: "tok-month", displayPrice: "₹499" },
+    { id: "yearly", basePlanIdAndroid: "yearly", offerTokenAndroid: "tok-year", displayPrice: "₹3,999" },
+  ];
+  it("splits the server's product:basePlan id", () => {
+    expect(splitPlayId("pro:yearly")).toEqual({ productId: "pro", basePlanId: "yearly" });
+    expect(splitPlayId("pro")).toEqual({ productId: "pro", basePlanId: null });
+  });
+  it("buys the base plan's own offer, not an introductory one", () => {
+    expect(pickOffer(offers, "monthly")?.offerTokenAndroid).toBe("tok-month");
+    expect(pickOffer(offers, "yearly")?.displayPrice).toBe("₹3,999");
+    expect(pickOffer(offers, "weekly")).toBeNull();
+    expect(pickOffer(offers, null)?.offerTokenAndroid).toBe("tok-intro");
+    expect(pickOffer([{ id: "x", basePlanIdAndroid: "monthly", displayPrice: "₹1" }], "monthly")).toBeNull();
   });
 });

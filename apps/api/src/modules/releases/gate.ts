@@ -108,6 +108,12 @@ export function gateChecks(kind: Release["kind"], r: GateResult): GateCheck[] {
       detail: `${c.cases} candidate and ${b.cases} stable replies judged (at least ${GATE.minCases})`,
     },
     {
+      // A reply or judgement that failed is a case nobody looked at, so the gate can't vouch for it.
+      name: "errors",
+      passed: c.errors === 0 && b.errors === 0,
+      detail: `${c.errors} candidate and ${b.errors} stable cases failed to run`,
+    },
+    {
       name: "evaluator_pass_rate",
       passed: b.evaluator_pass_rate - c.evaluator_pass_rate <= GATE.maxPassRateDrop,
       detail: `${pct(c.evaluator_pass_rate)} vs stable ${pct(b.evaluator_pass_rate)}`,

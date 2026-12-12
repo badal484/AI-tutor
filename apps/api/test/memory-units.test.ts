@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MISTAKE_TAXONOMY, TAXONOMY_BY_KEY, TAXONOMY_FAMILIES } from "../src/modules/content/taxonomy.js";
 import { familyOf, mistakeKeyFor } from "../src/modules/memory/classify.js";
-import { learnerDay, learnerDayEnd, safeZone } from "../src/modules/memory/day.js";
+import { learnerDay, learnerDayEnd, learnerDayStart, safeZone } from "../src/modules/memory/day.js";
 import {
   evictions,
   filterFacts,
@@ -126,6 +126,16 @@ describe("learner day", () => {
     expect(learnerDayEnd(new Date("2030-01-07T19:30:00Z"), "Asia/Kolkata").toISOString()).toBe(
       "2030-01-07T22:30:00.000Z",
     );
+  });
+
+  it("starts the day at the zone's own 4 a.m., also on the 23-hour day the clocks go forward", () => {
+    expect(learnerDayStart(new Date("2030-01-07T19:30:00Z"), "Asia/Kolkata").toISOString()).toBe(
+      "2030-01-06T22:30:00.000Z",
+    );
+    // 03:30 on 10 March 2030 in New York is still the learner day of 9 March, which began at 04:00 EST.
+    const at = new Date("2030-03-10T07:30:00Z");
+    expect(learnerDayStart(at, "America/New_York").toISOString()).toBe("2030-03-09T09:00:00.000Z");
+    expect(learnerDayEnd(at, "America/New_York").toISOString()).toBe("2030-03-10T08:00:00.000Z");
   });
 
   it("falls back to UTC for an unknown zone", () => {

@@ -100,6 +100,9 @@ export function maintenanceWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
           "delete from outbox where result_at is not null and created_at < $1",
           [new Date(now.getTime() - 14 * 86_400_000)],
         );
+        const usageKeys = await d.db.query("delete from usage_idem where at < $1", [
+          new Date(now.getTime() - 35 * 86_400_000),
+        ]);
         const runs = await d.db.query(
           "delete from job_runs where status = 'succeeded' and finished_at < $1",
           [new Date(now.getTime() - 30 * 86_400_000)],
@@ -120,6 +123,7 @@ export function maintenanceWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
           keys: keys.rowCount,
           outbox: outbox.rowCount,
           job_runs: runs.rowCount,
+          usage_keys: usageKeys.rowCount,
           exports: expired.length,
         };
       },

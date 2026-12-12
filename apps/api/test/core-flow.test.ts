@@ -197,6 +197,7 @@ describe("a whole session", () => {
     expect(list.body.items[0]).toMatchObject({ id: sid, status: "ended", report_status: "ready" });
     const audio = await request(tc.app).get(`/v1/sessions/${sid}/turns/1/audio`).set(l.auth).expect(200);
     expect(audio.body.length).toBeGreaterThan(1000);
+    expect(audio.headers["content-type"]).toMatch(/^audio\/wav/);
   });
 });
 

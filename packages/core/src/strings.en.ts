@@ -264,6 +264,8 @@ export const en = {
     billedYearly: "{{price}} a month, billed once a year",
     minutes: "{{minutes}} speaking minutes a month",
     mocks: "{{count}} full mock tests a month",
+    minutesYear: "{{minutes}} speaking minutes a year, to use whenever you like",
+    mocksYear: "{{count}} full mock tests a year",
     feedback: "Band scores and corrections after every lesson",
     memory: "A tutor that remembers your mistakes and reviews them",
     choose: "Choose {{name}}",

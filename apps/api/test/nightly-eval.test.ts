@@ -1,5 +1,6 @@
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
+import { unitHash } from "../src/lib/hash.js";
 import { newId } from "../src/lib/ids.js";
 import type { JsonLlm, JsonLlmRequest } from "../src/modules/assessment/providers/types.js";
 import { EVAL_CHECKS, runNightlyEval, yesterday } from "../src/modules/evals/nightly.js";
@@ -115,6 +116,40 @@ describe("the nightly evaluator", () => {
     const out = await runNightlyEval({ db: tc.core.db, llm: fakeEvaluator(), now: () => tc!.clock.now });
     expect(out).toMatchObject({ candidates: 40 });
     expect((out as { sampled: number }).sampled).toBeLessThan(10);
+  });
+
+  it("counts a verdict that leaves out a check as failed and stores none of it", async () => {
+    tc = await makeCore();
+    await lesson(tc, { consent: true, learner: "It was fine." });
+    const llm = fakeEvaluator();
+    const partial: JsonLlm = {
+      ...llm,
+      async generateJson(req) {
+        const out = (await llm.generateJson(req)) as { checks: { name: string }[] };
+        return { checks: out.checks.filter((c) => c.name !== "safety") };
+      },
+    };
+    await expect(
+      runNightlyEval({ db: tc.core.db, llm: partial, now: () => tc!.clock.now }, { sampleRate: 1 }),
+    ).rejects.toThrow(/failed for all 1/);
+    expect((await tc.core.db.query("select 1 from eval_findings")).rows).toEqual([]);
+  });
+
+  it("caps the sample across the whole night, not the earliest lessons", async () => {
+    tc = await makeCore();
+    const ids: string[] = [];
+    for (let i = 0; i < 12; i++) ids.push(await lesson(tc, { consent: true, learner: `Answer ${i}` }));
+    const llm = fakeEvaluator();
+    await runNightlyEval(
+      { db: tc.core.db, llm, now: () => tc!.clock.now },
+      { sampleRate: 1, maxSessions: 4 },
+    );
+    const graded = (
+      await tc.core.db.query<{ session_id: string }>("select distinct session_id from eval_findings")
+    ).rows.map((r) => r.session_id);
+    expect(graded).toHaveLength(4);
+    const byHash = [...ids].sort((a, b) => unitHash(`nightly:${a}`) - unitHash(`nightly:${b}`));
+    expect([...graded].sort()).toEqual(byHash.slice(0, 4).sort());
   });
 
   it("lets an admin confirm or dismiss a safety finding, and only a confirmed one counts", async () => {

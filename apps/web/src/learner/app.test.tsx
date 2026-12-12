@@ -80,6 +80,24 @@ describe("sign-in", () => {
     expect(auth.googleStarts).toBe(1);
     expect(await screen.findByText("Hello, Asha")).toBeTruthy();
   });
+
+  it("makes the button usable again when the browser comes back from Google's page", async () => {
+    const server = new FakeServer().on("GET /v1/me", { body: me() }).on("GET /v1/home", { body: home() });
+    const auth = new FakeAuth(null);
+    // The real sign-in leaves for Google's page, so its promise never settles here.
+    auth.google = () => {
+      auth.googleStarts++;
+      return new Promise<void>(() => {});
+    };
+    renderApp("/", { server, auth });
+    const google = await screen.findByRole("button", { name: "Continue with Google" });
+    await userEvent.click(google);
+    expect((google as HTMLButtonElement).disabled).toBe(true);
+    const back = new Event("pageshow") as PageTransitionEvent;
+    Object.defineProperty(back, "persisted", { value: true });
+    act(() => void window.dispatchEvent(back));
+    expect((google as HTMLButtonElement).disabled).toBe(false);
+  });
 });
 
 describe("first visit", () => {

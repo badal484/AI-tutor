@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import {
@@ -107,7 +107,9 @@ function PlanCard({ plan }: { plan: BillingPlan }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const perMonth = plan.interval === "year" ? Math.round(plan.price_minor / 12) : plan.price_minor;
-  const monthly = (n: number) => (plan.interval === "year" ? Math.round(n / 12) : n);
+  // A yearly plan's minutes and mock tests are for the whole year, to use in any month, so they are shown
+  // as a year's worth, not as a monthly allowance the plan doesn't have.
+  const yearly = plan.interval === "year";
 
   const choose = async () => {
     setBusy(true);
@@ -141,11 +143,15 @@ function PlanCard({ plan }: { plan: BillingPlan }) {
       </header>
       <ul className="ticks">
         <li>
-          <Icon name="check" size={16} /> {t("billing.minutes", { minutes: monthly(plan.voice_minutes) })}
+          <Icon name="check" size={16} />{" "}
+          {t(yearly ? "billing.minutesYear" : "billing.minutes", {
+            minutes: plan.voice_minutes.toLocaleString("en"),
+          })}
         </li>
         {plan.mock_tests > 0 && (
           <li>
-            <Icon name="check" size={16} /> {t("billing.mocks", { count: monthly(plan.mock_tests) })}
+            <Icon name="check" size={16} />{" "}
+            {t(yearly ? "billing.mocksYear" : "billing.mocks", { count: plan.mock_tests })}
           </li>
         )}
         <li>
@@ -241,15 +247,34 @@ function CurrentPlan({ current }: { current: NonNullable<BillingPlans["current"]
   );
 }
 
+const PLAN_LOOKS = 6;
+const PLAN_LOOK_MS = 2500;
+
 /** The note Stripe's return link leaves on /account: ?billing=success or ?billing=cancelled. */
 export function BillingReturnNote() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const { refresh } = useMe();
+  const { me, refresh } = useMe();
   const v = params.get("billing");
-  // Stripe tells the server before it sends the learner back, so the new plan is usually there already.
+  const plan = useRef(me.plan.code);
+  plan.current = me.plan.code;
+  // Stripe usually tells the server before it sends the learner back, but its message can come a few
+  // seconds later: while the plan still reads Free, look again, a few times.
   useEffect(() => {
-    if (v === "success") void refresh().catch(() => undefined);
+    if (v !== "success") return;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      if (tries > 0 && plan.current !== "free") return;
+      tries++;
+      void refresh()
+        .catch(() => undefined)
+        .then(() => {
+          if (tries < PLAN_LOOKS) timer = setTimeout(look, PLAN_LOOK_MS);
+        });
+    };
+    look();
+    return () => clearTimeout(timer);
   }, [v, refresh]);
   if (v !== "success" && v !== "cancelled") return null;
   return (

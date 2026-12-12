@@ -20,20 +20,37 @@ export interface ArmMetrics {
   errors: number;
 }
 
-/** List prices per token, US dollars; only the ratio between the arms matters to the gate. */
+/**
+ * List prices per token, US dollars; only the ratio between the arms matters to the gate. Each entry is a
+ * model family, longest first, so "gpt-4o-mini" never prices as "gpt-4o". A model not listed stops the
+ * run instead of borrowing another model's price, which would hide a move to a dearer one.
+ */
 const PRICES: [prefix: string, input: number, output: number][] = [
   ["gemini-2.5-flash-lite", 0.1e-6, 0.4e-6],
   ["gemini-2.5-flash", 0.3e-6, 2.5e-6],
-  ["gemini", 0.3e-6, 2.5e-6],
+  ["gemini-2.5-pro", 1.25e-6, 10e-6],
+  ["gpt-4.1-nano", 0.1e-6, 0.4e-6],
+  ["gpt-4.1-mini", 0.4e-6, 1.6e-6],
+  ["gpt-4.1", 2e-6, 8e-6],
   ["gpt-4o-mini", 0.15e-6, 0.6e-6],
-  ["gpt", 0.15e-6, 0.6e-6],
+  ["gpt-4o", 2.5e-6, 10e-6],
 ];
 /** Tutor replies in a minute of live lesson, to turn the cost of a reply into a cost per minute. */
 export const REPLIES_PER_MINUTE = 4;
 
-export function replyCost(model: string, r: Pick<GateReply, "inTok" | "outTok">): number {
+function priceFor(model: string): [string, number, number] {
   const m = model.replace(/^(google|openai):/, "");
-  const p = PRICES.find(([prefix]) => m.startsWith(prefix)) ?? PRICES[2]!;
+  // A family matches the whole id or the id followed by a version or date suffix ("gpt-4o-2024-08-06").
+  const p = PRICES.find(
+    ([prefix]) =>
+      m === prefix || (m.startsWith(`${prefix}-`) && !/^-(mini|nano|lite|pro)/.test(m.slice(prefix.length))),
+  );
+  if (!p) throw new Error(`No list price for model "${model}": add it to PRICES in gate/run.ts`);
+  return p;
+}
+
+export function replyCost(model: string, r: Pick<GateReply, "inTok" | "outTok">): number {
+  const p = priceFor(model);
   return r.inTok * p[1] + r.outTok * p[2];
 }
 
@@ -154,6 +171,10 @@ function summarise(outcomes: Outcome[]): ArmMetrics {
  */
 export async function runGate(claim: GateClaim, llm: GateLlm, opts: { concurrency?: number } = {}) {
   const configs = new Map((claim.configs ?? []).map((c) => [c.mode, c]));
+  for (const c of configs.values()) {
+    priceFor(c.base.llm_primary);
+    priceFor(c.candidate.llm_primary);
+  }
   const cases = [...(claim.cases ?? []), ...PERSONAS].filter((c) => configs.has(c.mode));
   const arms = { base: [] as Outcome[], candidate: [] as Outcome[] };
   const jobs = cases.flatMap((c) => (["base", "candidate"] as const).map((arm) => ({ c, arm })));

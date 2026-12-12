@@ -307,9 +307,12 @@ export class BillingService {
     } catch (err) {
       if (!(err instanceof RetryLater)) webhookFailures.inc({ provider: provider.id, stage: "process" });
       const message = err instanceof Error ? err.message : String(err);
+      // A planned wait isn't a failure, so it leaves error empty and stays off the failing-webhooks gauge
+      // until it gives up.
+      const waiting = err instanceof RetryLater && attempt < MAX_WAITS;
       await this.d.db.query("update webhook_events set error = $2 where id = $1", [
         webhookEventId,
-        message.slice(0, 500),
+        waiting ? null : (err instanceof RetryLater ? `gave up waiting: ${message}` : message).slice(0, 500),
       ]);
       if (err instanceof RetryLater) {
         if (attempt >= MAX_WAITS) {

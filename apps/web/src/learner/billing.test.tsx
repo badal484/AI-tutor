@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BillingPlan, BillingPlans } from "@ai-tutor/core";
@@ -64,11 +64,14 @@ describe("plans page", () => {
     expect(yearly.textContent).toContain("Save 33%");
     expect(screen.getByText("₹3,999")).toBeTruthy();
     expect(screen.getByText(/333\.25 a month, billed once a year/)).toBeTruthy();
-    expect(screen.getByText("300 speaking minutes a month")).toBeTruthy();
+    // The yearly plan's minutes are the whole year's, to use in any month: never shown as a month's.
+    expect(screen.getByText(/3,600 speaking minutes a year/)).toBeTruthy();
+    expect(screen.queryByText(/speaking minutes a month/)).toBeNull();
     expect(screen.getByText("Your plan")).toBeTruthy();
 
     await userEvent.click(screen.getByRole("radio", { name: "Monthly" }));
     expect(screen.getByText("₹499")).toBeTruthy();
+    expect(screen.getByText(/300 speaking minutes a month/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Choose Plus" }));
     await waitFor(() => expect(goTo).toHaveBeenCalledWith("https://checkout.stripe.test/c/1"));
     const call = s.last("POST", "/v1/billing/checkout")!;
@@ -139,5 +142,32 @@ describe("plans page", () => {
     const side = document.querySelector(".plan-chip") as HTMLElement;
     await waitFor(() => expect(within(side).getByText("Plus plan")).toBeTruthy());
     expect(within(side).getByRole("link", { name: "Manage billing" }).getAttribute("href")).toBe("/plans");
+  });
+
+  it("looks again while Stripe's message about the new plan hasn't reached the server", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let calls = 0;
+      const s = new FakeServer().on("GET /v1/me", () => {
+        calls++;
+        // Still Free for the first sign-in load and two more looks.
+        const body =
+          calls > 3
+            ? me({ plan: { code: "plus_month_in", status: "active", provider: "stripe", period_end: null } })
+            : me();
+        return { body };
+      });
+      renderApp("/account?billing=success", { server: s });
+      await screen.findByRole("status");
+      const side = () => document.querySelector(".plan-chip") as HTMLElement;
+      for (let i = 0; i < 4 && !within(side()).queryByText("Plus plan"); i++)
+        await act(() => vi.advanceTimersByTimeAsync(2500));
+      expect(within(side()).getByText("Plus plan")).toBeTruthy();
+      const seen = calls;
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(calls).toBe(seen); // stops looking once the plan has changed
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

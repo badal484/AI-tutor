@@ -136,8 +136,9 @@ export async function readDbSnapshot(src: DbGaugeSource): Promise<DbSnapshot> {
     [now],
   );
   const scores = await q.query<{ pending: number; total: number }>(
-    `select count(*) filter (where status = 'pending' and created_at < $1)::int as pending,
-            count(*) filter (where created_at >= $2)::int as total
+    // Per answer, not per row: a re-scored answer has a row per engine run and would count twice.
+    `select count(distinct turn_id) filter (where status = 'pending' and created_at < $1)::int as pending,
+            count(distinct turn_id) filter (where created_at >= $2)::int as total
        from assessments where score->>'shadow_release' is null`,
     [new Date(now.getTime() - SCORE_PENDING_AFTER_MIN * 60_000), new Date(now.getTime() - 86_400_000)],
   );

@@ -11,6 +11,8 @@ export const DEFAULT_UNIT_COSTS_USD: Record<string, number> = {
   // Gemini 2.5 Flash: $0.30 input and $2.50 output per million tokens.
   "google:gemini-2.5-flash:llm_in_tok": 0.3e-6,
   "google:gemini-2.5-flash:llm_out_tok": 2.5e-6,
+  // Gemini embeddings (answer relevance): $0.15 per million input tokens.
+  "google:gemini-embedding:llm_in_tok": 0.15e-6,
   "google:*:llm_in_tok": 0.3e-6,
   "google:*:llm_out_tok": 2.5e-6,
   // GPT-4o mini (the fallback): $0.15 and $0.60 per million tokens.

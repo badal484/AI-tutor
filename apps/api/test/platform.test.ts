@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,6 +31,22 @@ beforeAll(async () => {
 afterAll(async () => db.close());
 
 describe("migrations", () => {
+  it("rolls a failed migration back whole and leaves the connection usable", async () => {
+    const { mkdtemp, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const dir = await mkdtemp(join(tmpdir(), "mig-"));
+    await writeFile(
+      join(dir, "9999_broken.sql"),
+      "create table half_made (id int);\nselect * from no_such_table;",
+    );
+    await expect(migrate(db, dir)).rejects.toThrow();
+    const made = await db.query("select 1 from pg_class where relname = 'half_made'");
+    expect(made.rows).toEqual([]);
+    const rec = await db.query("select 1 from schema_migrations where name = '9999_broken.sql'");
+    expect(rec.rows).toEqual([]);
+    expect((await db.query<{ one: number }>("select 1 as one")).rows[0]?.one).toBe(1);
+  });
+
   it("is idempotent and creates monthly partitions ahead", async () => {
     expect(await migrate(db, MIGRATIONS_DIR)).toEqual([]);
     const parts = await db.query<{ relname: string }>(
