@@ -2,12 +2,18 @@ import type { EventRoutes } from "../platform/dispatcher.js";
 import type { JobInput, WorkflowDef } from "../platform/jobs.js";
 import type { OutboxRow } from "../platform/outbox.js";
 import { assessmentWorkflows } from "./assessment.js";
+import { billingWorkflows } from "./billing.js";
 import type { WorkflowDeps } from "./deps.js";
 import { maintenanceWorkflows } from "./maintenance.js";
 import { privacyWorkflows } from "./privacy.js";
 
 export function buildWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
-  return [...assessmentWorkflows(d), ...privacyWorkflows(d), ...maintenanceWorkflows(d)];
+  return [
+    ...assessmentWorkflows(d),
+    ...privacyWorkflows(d),
+    ...maintenanceWorkflows(d),
+    ...billingWorkflows(d),
+  ];
 }
 
 const withEvent = (row: OutboxRow) => ({ ...row.payload, event_id: row.id });
@@ -22,6 +28,7 @@ export const EVENT_ROUTES: EventRoutes = {
   "consent.changed": (row) => [{ workflow: "apply_consent_change", input: withEvent(row) }],
   "user.deletion_requested": (row) => [{ workflow: "delete_user", input: withEvent(row) }],
   "user.export_requested": (row) => [{ workflow: "export_user", input: withEvent(row) }],
+  "webhook.received": (row) => [{ workflow: "billing_event", input: withEvent(row) }],
   "dispute.resolved": (row) =>
     row.payload.status === "upheld" && row.payload.session_id
       ? [

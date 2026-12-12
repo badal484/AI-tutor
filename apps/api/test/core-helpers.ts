@@ -1,4 +1,5 @@
 import type { FactCurator } from "../src/modules/memory/facts.js";
+import type { BillingOverrides } from "../src/modules/billing/index.js";
 import { SignJWT } from "jose";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -31,7 +32,9 @@ export interface TestCore {
   cleanup(): Promise<void>;
 }
 
-export async function makeCore(opts: { curator?: FactCurator } = {}): Promise<TestCore> {
+export async function makeCore(
+  opts: { curator?: FactCurator; env?: Record<string, string>; billing?: BillingOverrides } = {},
+): Promise<TestCore> {
   const t = await tempDir();
   const clock = {
     // Far in the future, so rows that use the wall clock (outbox available_at)
@@ -50,6 +53,7 @@ export async function makeCore(opts: { curator?: FactCurator } = {}): Promise<Te
     INTERNAL_SERVICE_SECRET: SERVICE_SECRET,
     CALIBRATION_DIR: `${t.dir}/calibration`,
     LOG_LEVEL: "silent",
+    ...opts.env,
   });
   const c = buildContainer(env, { storage: new LocalStorage(`${t.dir}/files`) });
   const livekit = new FakeLiveKit();
@@ -62,6 +66,7 @@ export async function makeCore(opts: { curator?: FactCurator } = {}): Promise<Te
     notifier,
     now,
     curator: opts.curator,
+    billing: opts.billing,
     pipeline: async () => {
       const { steps: _s, ...rest } = deps;
       return rest;
@@ -95,12 +100,13 @@ export async function makeCore(opts: { curator?: FactCurator } = {}): Promise<Te
 
 export async function userToken(
   sub: string,
-  opts: { email?: string; aal?: string; role?: string } = {},
+  opts: { email?: string; aal?: string; role?: string; mfaAt?: number } = {},
 ): Promise<string> {
   return new SignJWT({
     email: opts.email ?? `${sub}@example.com`,
     aal: opts.aal ?? "aal1",
     role: "authenticated",
+    ...(opts.mfaAt !== undefined ? { amr: [{ method: "totp", timestamp: opts.mfaAt }] } : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(sub)

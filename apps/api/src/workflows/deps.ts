@@ -27,6 +27,25 @@ export interface PaymentsHook {
 
 export const noPayments: PaymentsHook = { async cancelAllForUser() {} };
 
+/** What the billing workflows call (the billing module's BillingService). */
+export interface BillingJobs {
+  processWebhook(webhookEventId: string, attempt?: number): Promise<unknown>;
+  reconcile(): Promise<unknown>;
+  expireGrace(): Promise<unknown>;
+}
+
+export const noBilling: BillingJobs = {
+  async processWebhook() {
+    return { applied: 0, skipped: "billing not wired" };
+  },
+  async reconcile() {
+    return {};
+  },
+  async expireGrace() {
+    return { expired: 0 };
+  },
+};
+
 export interface WorkflowDeps {
   db: Db;
   storage: StorageProvider;
@@ -36,6 +55,7 @@ export interface WorkflowDeps {
   planner: LessonPlanner;
   memory: LearnerMemoryHook;
   payments: PaymentsHook;
+  billing: BillingJobs;
   notifier: Notifier;
   published: () => Promise<PublishedAgreement>;
   appUrl: string;

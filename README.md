@@ -123,29 +123,33 @@ then runs the lesson:
 All keys come from environment variables (`apps/api/.env` locally, the host's secret settings in
 production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 
-| Setting                                                | What it's for                                         | Needed for                  |
-| ------------------------------------------------------ | ----------------------------------------------------- | --------------------------- |
-| `DEEPGRAM_API_KEY`                                     | Deepgram speech to text, Nova-3 pre-recorded          | scoring                     |
-| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`              | Azure AI Speech, Pronunciation Assessment             | scoring                     |
-| `GEMINI_API_KEY`                                       | Gemini rubric scoring and the answer-relevance check  | scoring                     |
-| `MEMORY_LLM_MODEL`, `PLAN_LLM_MODEL`                   | Gemini models for remembered facts and plan wording   | optional (have defaults)    |
-| `OPENAI_API_KEY`                                       | OpenAI as the rubric fallback                         | optional                    |
-| `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`        | private audio storage on ImageKit                     | `STORAGE_PROVIDER=imagekit` |
-| `ADMIN_TOKEN`                                          | the founder: list, score and delete answers           | pilot                       |
-| `RECORDER_TOKEN`                                       | the recording page                                    | pilot                       |
-| `GRADER_TOKENS`                                        | one code per trainer, `trainer_a:code,trainer_b:code` | pilot                       |
-| `DATABASE_URL`                                         | Supabase Postgres connection string                   | production                  |
-| `SUPABASE_URL`                                         | Supabase project URL; sign-in tokens are checked here | learner API                 |
-| `SUPABASE_JWT_SECRET`                                  | only for projects still on the shared JWT secret      | optional                    |
-| `INTERNAL_SERVICE_SECRET`                              | shared by the API and the voice agent, 32+ characters | live sessions               |
-| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud rooms, tokens and webhooks              | live sessions               |
-| `HATCHET_CLIENT_TOKEN`                                 | Hatchet Cloud for background jobs                     | `JOB_RUNNER=hatchet`        |
-| `RESEND_API_KEY`, `EMAIL_FROM`                         | emails (export ready, report ready)                   | optional                    |
-| `API_BASE_URL` (agent)                                 | where the agent reaches the API's `/internal` routes  | live sessions               |
-| `DEEPGRAM_API_KEY` (agent)                             | Flux and Nova-3 live speech to text, Aura-2 voices    | live sessions               |
-| `GOOGLE_API_KEY` (agent)                               | Gemini replies and the Gemini fallback voice          | live sessions               |
-| `OPENAI_API_KEY` (agent)                               | the fallback LLM when Gemini is slow or down          | optional                    |
-| `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                  | the region's agent pool; a regional Deepgram host     | optional                    |
+| Setting                                                                                                         | What it's for                                              | Needed for                  |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------- |
+| `DEEPGRAM_API_KEY`                                                                                              | Deepgram speech to text, Nova-3 pre-recorded               | scoring                     |
+| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`                                                                       | Azure AI Speech, Pronunciation Assessment                  | scoring                     |
+| `GEMINI_API_KEY`                                                                                                | Gemini rubric scoring and the answer-relevance check       | scoring                     |
+| `MEMORY_LLM_MODEL`, `PLAN_LLM_MODEL`                                                                            | Gemini models for remembered facts and plan wording        | optional (have defaults)    |
+| `OPENAI_API_KEY`                                                                                                | OpenAI as the rubric fallback                              | optional                    |
+| `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`                                                                 | private audio storage on ImageKit                          | `STORAGE_PROVIDER=imagekit` |
+| `ADMIN_TOKEN`                                                                                                   | the founder: list, score and delete answers                | pilot                       |
+| `RECORDER_TOKEN`                                                                                                | the recording page                                         | pilot                       |
+| `GRADER_TOKENS`                                                                                                 | one code per trainer, `trainer_a:code,trainer_b:code`      | pilot                       |
+| `DATABASE_URL`                                                                                                  | Supabase Postgres connection string                        | production                  |
+| `SUPABASE_URL`                                                                                                  | Supabase project URL; sign-in tokens are checked here      | learner API                 |
+| `SUPABASE_JWT_SECRET`                                                                                           | only for projects still on the shared JWT secret           | optional                    |
+| `INTERNAL_SERVICE_SECRET`                                                                                       | shared by the API and the voice agent, 32+ characters      | live sessions               |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                                                          | LiveKit Cloud rooms, tokens and webhooks                   | live sessions               |
+| `HATCHET_CLIENT_TOKEN`                                                                                          | Hatchet Cloud for background jobs                          | `JOB_RUNNER=hatchet`        |
+| `RESEND_API_KEY`, `EMAIL_FROM`                                                                                  | emails (export ready, report ready)                        | optional                    |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES`                                                   | Stripe Checkout, the customer portal, webhooks and refunds | web payments                |
+| `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_ROOT_CERTS`, `APPLE_PRODUCTS` | App Store purchases and Server Notifications V2            | iPhone payments             |
+| `GOOGLE_PLAY_PACKAGE`, `GOOGLE_PLAY_SERVICE_ACCOUNT`, `GOOGLE_PLAY_PRODUCTS`                                    | Google Play purchases, refunds and status checks           | Android payments            |
+| `GOOGLE_PUBSUB_AUDIENCE`, `GOOGLE_PUBSUB_SERVICE_ACCOUNT`                                                       | checking Play's real-time notifications                    | Android payments            |
+| `API_BASE_URL` (agent)                                                                                          | where the agent reaches the API's `/internal` routes       | live sessions               |
+| `DEEPGRAM_API_KEY` (agent)                                                                                      | Flux and Nova-3 live speech to text, Aura-2 voices         | live sessions               |
+| `GOOGLE_API_KEY` (agent)                                                                                        | Gemini replies and the Gemini fallback voice               | live sessions               |
+| `OPENAI_API_KEY` (agent)                                                                                        | the fallback LLM when Gemini is slow or down               | optional                    |
+| `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                                                                           | the region's agent pool; a regional Deepgram host          | optional                    |
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
 falls back silently.
@@ -247,6 +251,32 @@ ImageKit's list of accepted non-image files includes m4a but not wav, so audio i
 (AAC, 96 kbps, mono, 16 kHz) and decoded back to WAV for scoring. Another provider such as
 Cloudflare R2 fits the same `StorageProvider` interface.
 
+## Payments and the admin console
+
+Plans live in the `plans` table: Free (10 minutes a month) and Plus, monthly or yearly, with Indian
+prices for learners in India (₹499 a month, ₹3,999 a year) and US dollar prices elsewhere ($9.99,
+$79.99). These prices are placeholders; change them in the table and in Stripe and the stores together.
+
+- **Web:** Stripe Checkout for new subscriptions and the Stripe customer portal for changes and
+  cancelling. Turn on Smart Retries (Billing > Revenue recovery) so failed renewals are retried.
+- **iPhone:** StoreKit 2. The app sends the signed transaction to `POST /v1/billing/iap`, with the
+  learner's id as `appAccountToken`. Set App Store Server Notifications (Version 2) to
+  `https://<api>/webhooks/apple`.
+- **Android:** Play Billing. The app sends the purchase token to `POST /v1/billing/iap`, with the
+  learner's id as `obfuscatedExternalAccountId`. Real-time developer notifications arrive at
+  `POST /webhooks/google_play` through an authenticated Pub/Sub push subscription.
+
+Every provider event is checked (signature, certificate chain or signed token), stored once, and
+applied by one state machine, so a duplicate or out-of-order event changes nothing. A learner whose
+renewal fails keeps their minutes through the provider's retries and a further `BILLING_GRACE_DAYS`,
+then moves to Free with their data kept.
+
+The admin console's API (`/admin`) needs a staff role (`support`, `grader` or `admin`, set in
+`users.role`) and two-factor sign-in. Approving a release also needs the second factor within the
+last 15 minutes. Support staff can look up learners, grant minutes and refund up to ₹1,000 (or about
+$12); larger refunds, costs, config, releases and disputes need an admin; graders only see the blind
+grading queue. Every change writes an audit row in the same transaction.
+
 ## API
 
 | Method and path                   | Who             | What                                                               |
@@ -287,6 +317,16 @@ Learner routes (`/v1`, a Supabase sign-in token as `Authorization: Bearer`):
 Agent routes (`/internal/sessions/:id/…`, the service token the API hands the agent): `bootstrap`,
 `turns/:idx/audio`, `turns`, `heartbeat`, `events`, `end`. LiveKit posts room events to
 `POST /webhooks/livekit`. `POST` routes that create things accept an `Idempotency-Key` header.
+
+Billing routes: `GET /v1/billing/plans`, `POST /v1/billing/checkout` (Stripe Checkout),
+`POST /v1/billing/portal` (Stripe customer portal), `POST /v1/billing/iap` (link an App Store or Play
+purchase), and `POST /webhooks/stripe`, `/webhooks/apple`, `/webhooks/google_play`.
+
+Admin routes (`/admin`, staff role and two-factor): `GET /me`; `GET /users?q=`, `GET /users/:id`,
+`POST /users/:id/grant-minutes`; `POST /refunds`; `GET /costs`; `GET /config`, `GET`/`PUT /config/:key`
+(with `expected_version`); `GET`/`POST /releases`, `POST /releases/:id/approve`, `/rollback`;
+`GET /grading/next`, `GET /grading/:id/audio`, `POST /grading/:id`; `GET /disputes`,
+`POST /disputes/:id/resolve`; `GET /audit?target=`.
 
 Errors share one shape: `{"error": {"code", "message", "retryable", "request_id"}}`.
 

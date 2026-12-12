@@ -112,6 +112,7 @@ export const RECOVERABLE = [
   "user.deletion_requested",
   "user.export_requested",
   "dispute.resolved",
+  "webhook.received",
 ];
 
 /** Rebuild cohort_priors from learners' own estimates (three or more observations of a skill). */

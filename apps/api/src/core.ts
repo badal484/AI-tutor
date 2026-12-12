@@ -10,6 +10,8 @@ import { logger } from "./lib/logger.js";
 import type { PublishedAgreement } from "./modules/assessment/aggregate.js";
 import { engineVersions, type PipelineDeps } from "./modules/assessment/pipeline.js";
 import { ConfigRegistry } from "./modules/config/registry.js";
+import { buildBilling, type BillingOverrides, type BillingService } from "./modules/billing/index.js";
+import { AdminService } from "./modules/admin/service.js";
 import { GeminiJsonLlm } from "./modules/assessment/providers/llm.js";
 import type { LessonPlanner } from "./modules/content/planner.js";
 import { seedContent } from "./modules/content/repo.js";
@@ -30,12 +32,7 @@ import { UsageService } from "./modules/usage/service.js";
 import { UsersService } from "./modules/users/service.js";
 import { OutboxDispatcher } from "./platform/dispatcher.js";
 import { InlineQueue, type JobInput, type JobQueue, type WorkflowDef } from "./platform/jobs.js";
-import {
-  noPayments,
-  type LearnerMemoryHook,
-  type PaymentsHook,
-  type WorkflowDeps,
-} from "./workflows/deps.js";
+import { type LearnerMemoryHook, type PaymentsHook, type WorkflowDeps } from "./workflows/deps.js";
 import { buildWorkflows, EVENT_ROUTES } from "./workflows/index.js";
 
 /** Everything the product API needs beyond the pilot: database, services, jobs and the outbox. */
@@ -51,6 +48,8 @@ export interface Core {
   reports: ReportsService;
   livekit: LiveKitGateway;
   notifier: Notifier;
+  billing: BillingService;
+  admin: AdminService;
   workflows: WorkflowDef<JobInput>[];
   workflowDeps: WorkflowDeps;
   queue: JobQueue;
@@ -69,6 +68,8 @@ export interface CoreOverrides {
   /** Proposes learner facts after a session; the default uses MEMORY_LLM_MODEL when a key is set. */
   curator?: FactCurator;
   payments?: PaymentsHook;
+  /** Payment providers or a fetch to use in place of the real ones. */
+  billing?: BillingOverrides;
   queue?: (db: Db, defs: WorkflowDef<JobInput>[]) => JobQueue;
   now?: () => Date;
 }
@@ -154,6 +155,8 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     now,
   });
   const reports = new ReportsService(db, now);
+  const billing = buildBilling(env, db, notifier, now, o.billing);
+  const admin = new AdminService({ db, billing, usage, storage: c.storage, config, now });
   const workflowDeps: WorkflowDeps = {
     db,
     storage: c.storage,
@@ -161,7 +164,8 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     ffmpegPath: env.FFMPEG_PATH,
     planner,
     memory: o.memory ?? memory,
-    payments: o.payments ?? noPayments,
+    payments: o.payments ?? billing,
+    billing,
     notifier,
     published: () => loadPublished(env.CALIBRATION_DIR),
     appUrl: env.APP_URL,
@@ -190,6 +194,8 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     reports,
     livekit,
     notifier,
+    billing,
+    admin,
     workflows,
     workflowDeps,
     queue,

@@ -99,6 +99,25 @@ const EnvSchema = z.object({
   EMAIL_FROM: z.string().default("AI English Tutor <no-reply@example.com>"),
   APP_URL: z.string().default("http://localhost:5173"),
 
+  // Payments. Each provider stays off until its keys are set; plan ids map our plan codes to the
+  // provider's own ids, written as "plus_month_in=price_123,plus_year_in=price_456".
+  STRIPE_SECRET_KEY: optionalString,
+  STRIPE_WEBHOOK_SECRET: optionalString, // comma-separated: old and new during a secret rotation
+  STRIPE_PRICES: optionalString,
+  APPLE_BUNDLE_ID: optionalString,
+  APPLE_ISSUER_ID: optionalString,
+  APPLE_KEY_ID: optionalString,
+  APPLE_PRIVATE_KEY: optionalString, // the App Store Connect .p8 key, PEM (\n escapes allowed)
+  APPLE_ENVIRONMENT: z.enum(["production", "sandbox"]).default("production"),
+  APPLE_ROOT_CERTS: optionalString, // path to a PEM file with Apple Root CA - G3 (and any other pinned roots)
+  APPLE_PRODUCTS: optionalString,
+  GOOGLE_PLAY_PACKAGE: optionalString,
+  GOOGLE_PLAY_SERVICE_ACCOUNT: optionalString, // the service account key: JSON text, or a path to the file
+  GOOGLE_PLAY_PRODUCTS: optionalString, // plan code = productId:basePlanId
+  GOOGLE_PUBSUB_AUDIENCE: optionalString, // the audience set on the Pub/Sub push subscription
+  GOOGLE_PUBSUB_SERVICE_ACCOUNT: optionalString, // the account the push subscription signs tokens as
+  BILLING_GRACE_DAYS: z.coerce.number().int().min(0).max(30).default(3),
+
   FFMPEG_PATH: z.string().default("ffmpeg"),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(25),
 });

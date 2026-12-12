@@ -7,6 +7,50 @@ const NS = "7b7f6a2e-3c1d-4f3e-9a51-2a6d1c0e8f41";
 /** Stable ids from codes, so seeding twice (or on two machines) gives the same rows. */
 export const contentId = (code: string): string => v5(code, NS);
 
+/** voice_minutes is per billing period, so a yearly plan carries the whole year's minutes. */
+export const PAID_PLANS = [
+  {
+    code: "plus_month_in",
+    name: "Plus",
+    region: "IN",
+    price_minor: 49_900,
+    currency: "INR",
+    interval: "month",
+    voice_minutes: 300,
+    mock_tests: 8,
+  },
+  {
+    code: "plus_year_in",
+    name: "Plus, yearly",
+    region: "IN",
+    price_minor: 399_900,
+    currency: "INR",
+    interval: "year",
+    voice_minutes: 3_600,
+    mock_tests: 96,
+  },
+  {
+    code: "plus_month",
+    name: "Plus",
+    region: "global",
+    price_minor: 999,
+    currency: "USD",
+    interval: "month",
+    voice_minutes: 300,
+    mock_tests: 8,
+  },
+  {
+    code: "plus_year",
+    name: "Plus, yearly",
+    region: "global",
+    price_minor: 7_999,
+    currency: "USD",
+    interval: "year",
+    voice_minutes: 3_600,
+    mock_tests: 96,
+  },
+].map((p) => ({ ...p, features: { reports: true, mock_tests: true, memory: true } }));
+
 export async function seedContent(db: Db): Promise<{ questions: number; lessons: number; mistakes: number }> {
   await db.tx(async (q) => {
     for (const it of QUESTION_BANK) {
@@ -48,6 +92,27 @@ export async function seedContent(db: Db): Promise<{ questions: number; lessons:
        on conflict (code) do nothing`,
       [contentId("plan:free")],
     );
+    // Paid plans, priced per region tier rather than by exchange rate (Global-readiness 6). Prices here are
+    // what the app shows; the amount charged is the Stripe price or store product each plan maps to, so
+    // keep them equal. Existing rows are left alone, so prices changed in the database stay changed.
+    for (const p of PAID_PLANS) {
+      await q.query(
+        `insert into plans (id, code, name, region, price_minor, currency, interval, voice_minutes, mock_tests, features)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb) on conflict (code) do nothing`,
+        [
+          contentId(`plan:${p.code}`),
+          p.code,
+          p.name,
+          p.region,
+          p.price_minor,
+          p.currency,
+          p.interval,
+          p.voice_minutes,
+          p.mock_tests,
+          JSON.stringify(p.features),
+        ],
+      );
+    }
   });
   return { questions: QUESTION_BANK.length, lessons: LESSONS.length, mistakes: MISTAKE_TAXONOMY.length };
 }
