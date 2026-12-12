@@ -238,7 +238,7 @@ export function evaluateGuards(
 
 /** The modes whose live config this release changes; the stable arm is those modes' stable sessions. */
 export function modesTouched(rel: Release): Mode[] {
-  return MODES.filter((m) => applyRelease(DEFAULT_RUNTIME[m], rel) !== DEFAULT_RUNTIME[m]);
+  return MODES.filter((m) => applyRelease(DEFAULT_RUNTIME[m], rel, m) !== DEFAULT_RUNTIME[m]);
 }
 
 const SESSIONS_SQL = `
@@ -432,7 +432,7 @@ async function movePointer(q: Queryable, mode: Mode, rel: Release) {
   ]);
   const override = row?.value ?? {};
   const current = RuntimeConfigSchema.parse({ ...DEFAULT_RUNTIME[mode], ...override });
-  const next = applyRelease(current, rel);
+  const next = applyRelease(current, rel, mode);
   if (next === current) return;
   const changes: Record<string, unknown> = {};
   for (const k of Object.keys(next) as (keyof RuntimeConfig)[]) {

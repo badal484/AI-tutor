@@ -239,12 +239,19 @@ async function stableConfig(db: Db, mode: Mode) {
   return RuntimeConfigSchema.parse({ ...DEFAULT_RUNTIME[mode], ...override });
 }
 
-/** What a group's draft changes: the lesson type's tutor prompt, or the correction policy. */
+/**
+ * What a group's draft changes: the lesson type's tutor prompt, or that lesson type's correction policy
+ * (the feedback came from one lesson type, so the change stays there).
+ */
 async function targetFor(db: Db, c: Cluster) {
   const cfg = await stableConfig(db, c.mode);
   return c.kind === "finding"
     ? { kind: "prompt" as const, target: `prompt:${cfg.prompt_name}`, from: String(cfg.prompt_version) }
-    : { kind: "policy" as const, target: "policy:correction", from: JSON.stringify(cfg.correction_policy) };
+    : {
+        kind: "policy" as const,
+        target: `policy:correction:${c.mode}`,
+        from: JSON.stringify(cfg.correction_policy),
+      };
 }
 
 export async function runProposeChanges(d: ProposeDeps, opts: Partial<typeof PROPOSE> = {}) {

@@ -23,12 +23,14 @@ export function inCanary(userId: string, rel: Pick<Release, "salt" | "canary_pct
 }
 
 /**
- * Apply one release's candidate to a config. Targets: prompt:<name> (to_version is the prompt version),
- * config:<field> (to_version is the field's JSON value) and policy:correction (to_version is the policy
- * as JSON). Calibration releases go through shadow scoring, not the live config.
+ * Apply one release's candidate to a lesson type's config. Targets: prompt:<name> (to_version is the
+ * prompt version), config:<field> (to_version is the field's JSON value) and policy:correction (to_version
+ * is the policy as JSON). Any target may end in :<mode> to change one lesson type only.
+ * Calibration releases go through shadow scoring, not the live config.
  */
-export function applyRelease(cfg: RuntimeConfig, rel: Release): RuntimeConfig {
-  const [kind, name] = rel.target.split(":", 2) as [string, string | undefined];
+export function applyRelease(cfg: RuntimeConfig, rel: Release, mode: Mode): RuntimeConfig {
+  const [kind, name, only] = rel.target.split(":") as [string, string | undefined, string | undefined];
+  if (only !== undefined && only !== mode) return cfg;
   const next = structuredClone(cfg);
   if (kind === "prompt" && name === cfg.prompt_name) {
     next.prompt_version = Number(rel.to_version);
@@ -105,7 +107,7 @@ export class ConfigRegistry {
     const override = await this.get<Partial<RuntimeConfig>>(`runtime:${mode}`, {});
     let cfg = RuntimeConfigSchema.parse({ ...DEFAULT_RUNTIME[mode], ...override });
     for (const rel of await this.activeReleases()) {
-      if (inCanary(userId, rel)) cfg = applyRelease(cfg, rel);
+      if (inCanary(userId, rel)) cfg = applyRelease(cfg, rel, mode);
     }
     if (await this.kill("llm:gemini")) cfg = { ...cfg, llm_primary: cfg.llm_fallback };
     if (await this.kill("stt:flux")) cfg = { ...cfg, stt: cfg.stt_fallback, eager_eot: false };

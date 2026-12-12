@@ -100,7 +100,13 @@ const releases = async (t: TestCore) =>
       to_version: string;
       status: string;
       rationale: string;
-      proposal: { cluster: string; count: number; draft: { change: string } | null; evidence: unknown[] };
+      proposal: {
+        cluster: string;
+        mode: string;
+        count: number;
+        draft: { change: string } | null;
+        evidence: unknown[];
+      };
     }>("select * from releases order by target")
   ).rows;
 
@@ -145,7 +151,9 @@ describe("propose_changes", () => {
     expect(prompt!.proposal).toMatchObject({ cluster: "finding:everyday:short_turns", count: 5 });
     expect(prompt!.proposal.draft!.change).toContain("under 30 words");
     expect(prompt!.proposal.evidence).toHaveLength(5);
-    expect(policy).toMatchObject({ kind: "policy", target: "policy:correction", status: "draft" });
+    expect(policy).toMatchObject({ kind: "policy", status: "draft" });
+    // The feedback came from one lesson type, so the policy change is for that lesson type only.
+    expect(policy!.target).toBe(`policy:correction:${policy!.proposal.mode}`);
     expect(JSON.parse(policy!.from_version)).toEqual({
       explicit_every_n_turns: 4,
       explicit_min_severity: 2,
