@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { shortHash } from "../../../lib/hash.js";
 
 /** Function words, left out of content-word measures (lexical repetition, CEFR share). */
 export const FUNCTION_WORDS = new Set(
@@ -128,4 +129,18 @@ export function parseCefrLexicon(text: string): CefrLexicon {
     if (!existing || lv < existing) lex.set(key, lv as CefrLevel);
   }
   return lex;
+}
+
+/**
+ * Content fingerprint of a word list, for cache keys and engine versions. Two lists with the same
+ * number of entries but different words or levels must not share cached features, so this hashes the
+ * sorted entries rather than counting them.
+ */
+export function lexiconFingerprint(lex: CefrLexicon | null | undefined): string {
+  if (!lex) return "nolex";
+  const body = [...lex.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([w, l]) => `${w}\t${l}`)
+    .join("\n");
+  return `lex:${shortHash(body)}`;
 }

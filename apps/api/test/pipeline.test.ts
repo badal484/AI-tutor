@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConfigError } from "../src/lib/errors.js";
+import { parseCefrLexicon } from "../src/modules/assessment/features/lexicon.js";
 import { engineVersions, MemoryStepStore, scoreAnswer } from "../src/modules/assessment/pipeline.js";
 import {
   FakeEmbedder,
@@ -123,5 +124,28 @@ describe("scoreAnswer", () => {
     expect(b.stepKeys.features).toBe(a.stepKeys.features);
     expect(b.stepKeys.rubric).not.toBe(a.stepKeys.rubric);
     expect(b.stepKeys.calibrate).not.toBe(a.stepKeys.calibrate);
+  });
+
+  it("keys features by the word list's contents, not its size", () => {
+    const one = parseCefrLexicon("cat,A1\ndog,B2");
+    const two = parseCefrLexicon("cat,A1\ndog,C1");
+    const same = parseCefrLexicon("dog,B2\ncat,A1");
+    const a = engineVersions(fakeDeps({ lexicon: one }));
+    const b = engineVersions(fakeDeps({ lexicon: two }));
+    const c = engineVersions(fakeDeps({ lexicon: same }));
+    expect(one.size).toBe(two.size);
+    expect(b.stepKeys.features).not.toBe(a.stepKeys.features);
+    expect(c.stepKeys.features).toBe(a.stepKeys.features);
+  });
+
+  it("changes the engine version when only the features inputs change", () => {
+    const base = engineVersions(fakeDeps());
+    const withList = engineVersions(fakeDeps({ lexicon: parseCefrLexicon("cat,A1") }));
+    const otherList = engineVersions(fakeDeps({ lexicon: parseCefrLexicon("cat,B2") }));
+    const withRelevance = engineVersions(fakeDeps({ embedder: new FakeEmbedder([]) }));
+    expect(withList.stepKeys.transcribe).toBe(base.stepKeys.transcribe);
+    expect(withList.engineVersion).not.toBe(base.engineVersion);
+    expect(otherList.engineVersion).not.toBe(withList.engineVersion);
+    expect(withRelevance.engineVersion).not.toBe(base.engineVersion);
   });
 });

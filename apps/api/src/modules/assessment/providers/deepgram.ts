@@ -17,7 +17,8 @@ export class DeepgramStt implements SpeechToText {
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly timeoutMs = 120_000,
   ) {
-    this.id = `deepgram:${model}`;
+    // The language is part of the id, so changing DEEPGRAM_LANGUAGE starts a new transcript cache.
+    this.id = `deepgram:${model}:${language}`;
   }
 
   async transcribe(wav: Buffer): Promise<Transcript> {

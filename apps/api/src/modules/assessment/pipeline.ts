@@ -5,7 +5,7 @@ import { realSleep, withRetry, type RetryPolicy, type Sleep } from "../../lib/re
 import { parseWav } from "../../lib/wav.js";
 import { applyCalibration, type CalibrationModel } from "./calibration/model.js";
 import { computeFeatures, FEATURES_VERSION } from "./features/index.js";
-import type { CefrLexicon } from "./features/lexicon.js";
+import { lexiconFingerprint, type CefrLexicon } from "./features/lexicon.js";
 import { cosine } from "./providers/llm.js";
 import type { Embedder, PronunciationAssessor, SpeechToText } from "./providers/types.js";
 import { runRubric, type RubricPrompt } from "./rubric/rubric.js";
@@ -83,13 +83,15 @@ export function engineVersions(
 ): EngineVersions {
   const stt = deps.stt.id;
   const pron = `${stt}+${deps.pron.id}`;
-  const lex = deps.lexicon ? `lex${deps.lexicon.size}` : "nolex";
+  const lex = lexiconFingerprint(deps.lexicon);
   const feat = `${stt}+${FEATURES_VERSION}+${lex}+${deps.embedder?.id ?? "norel"}`;
   const rubric = `${feat}+rubric:${deps.rubricLlm.provider}:${deps.rubricLlm.model}:${deps.rubricPrompt.version}`;
   const cal = (["fc", "lr", "gra", "pron"] as Criterion[])
     .map((c) => `${c}=${deps.calibration[c]?.id ?? "provisional"}`)
     .join(",");
-  const engineVersion = `stt=${deps.stt.id}|pron=${deps.pron.id}|${FEATURES_VERSION}|rubric=${deps.rubricLlm.model}:${deps.rubricPrompt.version}|cal=${cal}`;
+  // Every input that can change a band appears here, so `score --all` never skips an answer whose
+  // features (word list, relevance embedder) changed while the other engines stayed the same.
+  const engineVersion = `stt=${deps.stt.id}|pron=${deps.pron.id}|features=${FEATURES_VERSION}+${lex}+${deps.embedder?.id ?? "norel"}|rubric=${deps.rubricLlm.provider}:${deps.rubricLlm.model}:${deps.rubricPrompt.version}|cal=${cal}`;
   return {
     engineVersion,
     stepKeys: {

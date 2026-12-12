@@ -26,6 +26,13 @@ const deepgramJson = {
 };
 
 describe("Deepgram", () => {
+  it("puts the language in its id, so a new language starts a new transcript cache", () => {
+    const en = new DeepgramStt("k", "nova-3", "en");
+    const enIn = new DeepgramStt("k", "nova-3", "en-IN");
+    expect(en.id).toBe("deepgram:nova-3:en");
+    expect(enIn.id).not.toBe(en.id);
+  });
+
   it("parses words, timings and the filler", () => {
     const t = parseDeepgramResponse(deepgramJson, "nova-3");
     expect(t.text).toBe("Um, I like reading.");

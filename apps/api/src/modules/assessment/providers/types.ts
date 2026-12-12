@@ -2,7 +2,7 @@ import type { PronResult, Transcript } from "../types.js";
 
 /** Each provider sits behind one of these, so the pipeline and its tests never touch a vendor SDK. */
 export interface SpeechToText {
-  /** Stable id that goes into the engine version, e.g. "deepgram:nova-3". */
+  /** Stable id that goes into the engine version, e.g. "deepgram:nova-3:en". */
   readonly id: string;
   transcribe(wav: Buffer): Promise<Transcript>;
 }

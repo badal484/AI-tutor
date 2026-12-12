@@ -4,7 +4,8 @@
  *   npm run eval -- --split locked             only the locked 20% test set
  *   npm run eval -- --engine "<version>"       a specific engine version (see --list)
  *   npm run eval -- --baseline reports/x.json  add the offline-gate comparison against a stable run
- *   npm run eval -- --publish                  write the within-half agreement used by the public gate
+ *   npm run eval -- --split locked --publish   write the within-half agreement used by the public gate
+ *                                              (refused unless the split is locked and the gate passed)
  * Writes reports/eval-<time>.json and .md under DATA_DIR. Exit code 0 if the gate passed, 3 if not.
  */
 import { readFile } from "node:fs/promises";
@@ -14,6 +15,7 @@ import { writeJsonAtomic } from "../lib/fsutil.js";
 import { engineVersions } from "../modules/assessment/pipeline.js";
 import type { Transcript } from "../modules/assessment/types.js";
 import { evaluate, type EvalReport, type Split } from "../modules/evals/harness.js";
+import { publishRefusal } from "../modules/evals/publish.js";
 import { renderMarkdown } from "../modules/evals/report.js";
 import { writeFile, mkdir } from "node:fs/promises";
 import { boot, fail } from "./common.js";
@@ -60,6 +62,8 @@ await writeJsonAtomic(join(dir, `eval-${stamp}.json`), report);
 await mkdir(dir, { recursive: true });
 await writeFile(join(dir, `eval-${stamp}.md`), renderMarkdown(report));
 if (values.publish) {
+  const refusal = publishRefusal(report);
+  if (refusal) fail(refusal);
   await writeJsonAtomic(join(resolve(env.CALIBRATION_DIR), "published_agreement.json"), {
     engineVersion: engine,
     split: report.split,
