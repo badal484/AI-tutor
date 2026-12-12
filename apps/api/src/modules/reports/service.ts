@@ -20,6 +20,8 @@ export const CorrectionFeedbackSchema = z
   })
   .strict();
 
+export const SessionRatingSchema = z.object({ helpful: z.boolean() }).strict();
+
 export const MAX_OPEN_DISPUTES = 5;
 
 /** Progress over time, the home screen and learner feedback on scores and corrections. */
@@ -136,6 +138,22 @@ export class ReportsService {
       });
     });
     return { ok: true };
+  }
+
+  /** PUT /v1/sessions/:id/rating: was this lesson helpful? The latest answer wins (the canary guard reads it). */
+  async rateSession(userId: string, sessionId: string, input: z.infer<typeof SessionRatingSchema>) {
+    const s = await one<{ status: string }>(this.db, "select status from sessions where id = $1 and user_id = $2", [
+      sessionId,
+      userId,
+    ]);
+    if (!s) throw new ApiError(404, "session_not_found", "Lesson not found");
+    if (s.status !== "ended") throw new ApiError(409, "session_not_ended", "Rate a lesson once it has ended");
+    await this.db.query(
+      `insert into session_ratings (session_id, user_id, helpful) values ($1, $2, $3)
+       on conflict (session_id) do update set helpful = excluded.helpful, updated_at = now()`,
+      [sessionId, userId, input.helpful],
+    );
+    return { session_id: sessionId, helpful: input.helpful };
   }
 
   /** GET /v1/home: what the app's first screen needs in one call. */

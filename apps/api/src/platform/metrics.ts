@@ -86,6 +86,12 @@ export const workflowFailures = new Counter({
   registers: [registry],
 });
 
+export const releaseGuardActions = new Counter({
+  name: "release_guard_actions_total",
+  help: "Releases the hourly canary guard rolled back or promoted",
+  labelNames: ["action"] as const,
+  registers: [registry],
+});
 export const outboxAlerts = new Counter({
   name: "outbox_enqueue_failures_total",
   help: "Outbox rows whose enqueue failed",

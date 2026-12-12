@@ -463,12 +463,14 @@ export class SessionsService {
   }
 
   /** POST /internal/sessions/:id/turns: idempotent on (session, idx); the first write wins. */
-  /** A health signal from the agent: counted in metrics, nothing written. */
+  /** A health signal from the agent: counted in metrics; a cut-off is also counted on the session. */
   async signal(sessionId: string, epoch: number | null, sig: Signal): Promise<void> {
     const s = await this.load(sessionId);
     this.fence(s, epoch);
     if (sig.kind === "turn_cutoff") {
       tutorCutoffs.inc({ mode: s.mode, cefr: sig.cefr, variant: s.release_variant });
+      // Per session as well, for the canary guard's cut-off rate.
+      await this.d.db.query("update sessions set cutoffs = cutoffs + 1 where id = $1", [sessionId]);
     } else if (sig.kind === "fallback") {
       providerFallbacks.inc({ adapter: sig.adapter, provider: sig.provider ?? "unknown" });
     } else {

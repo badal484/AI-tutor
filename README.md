@@ -154,6 +154,7 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `OPENAI_API_KEY` (agent)                                                                                        | the fallback LLM when Gemini is slow or down               | optional                    |
 | `METRICS_TOKEN`, `METRICS_PORT`                                                                                 | the scrape token for `/metrics`; the worker's metrics port | monitoring                  |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` (API, worker and agent)                                    | error reports to Sentry, with personal data stripped       | optional                    |
+| `OPS_ALERT_EMAIL` (worker)                                                                                      | canary rollback and promotion notices                      | optional                    |
 | `OTLP_TRACES_URL`, `OTLP_TRACES_HEADERS` (API, worker and agent)                                                | traces to Grafana Tempo (or any OTLP/HTTP backend)         | optional                    |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (API, worker and agent)                       | LLM call spans to Langfuse; deleted with the learner       | optional                    |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` (API and worker)                                                              | product events to PostHog (US host by default)             | optional                    |
@@ -355,6 +356,17 @@ priced as LiveKit agent minutes. A nightly job (01:30 IST) adds each day up by p
 `apps/api/src/modules/usage/prices.ts`; to change one without a deploy, set app_config
 `usage:unit_costs_usd` to a JSON object such as `{"google:gemini-2.5-flash:llm_out_tok": 0.0000025}`
 (provider, model prefix or `*`, kind). A provider the table doesn't know is still counted, with no cost.
+
+**Releases.** An approved release goes to a canary share of learners (sticky by learner). Every hour
+the `canary_guard` job compares the canary with stable sessions in the same modes, from the start of
+the canary: score disputes, lessons left in the first two minutes, thumbs down on a lesson, "that wasn't
+wrong" on corrections and cut-offs, each with a sequential test that stays valid however often it looks
+(α 0.01 per guard, each learner counted once), plus first-audio p95 over 110% of stable two hours running,
+cost per minute over 110%, and any confirmed safety failure. A breach rolls the release back at once,
+writes the reason to the audit log and emails `OPS_ALERT_EMAIL`; after 7 clean days and 300 canary
+lessons the release is promoted and becomes the stable config. The thresholds are in
+`apps/api/src/modules/releases/guard.ts`. Learners rate a finished lesson with
+`PUT /v1/sessions/:id/rating` (`{"helpful": true}`).
 
 **Traces.** The API, the worker and the agent write OpenTelemetry spans and send them when
 `OTLP_TRACES_URL` (Grafana Tempo) or the Langfuse keys are set; without either, tracing costs nothing.

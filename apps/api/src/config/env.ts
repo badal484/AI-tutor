@@ -123,6 +123,8 @@ const EnvSchema = z.object({
   METRICS_TOKEN: optionalString,
   METRICS_PORT: z.coerce.number().int().positive().optional(),
   SENTRY_DSN: optionalString,
+  /** Where the canary guard sends rollback and promotion notices; logged only when unset. */
+  OPS_ALERT_EMAIL: optionalString,
   SENTRY_ENVIRONMENT: optionalString,
   SENTRY_RELEASE: optionalString,
   // Traces. OTLP_TRACES_URL is a full OTLP/HTTP traces URL (Grafana Tempo); OTLP_TRACES_HEADERS is

@@ -17,6 +17,7 @@ export type EventName =
   | "user.export_requested"
   | "release.approved"
   | "release.rolled_back"
+  | "release.promoted"
   | "consent.changed"
   | "dispute.resolved";
 

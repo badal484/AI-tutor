@@ -68,5 +68,7 @@ export interface WorkflowDeps {
   /** Product events, whose PostHog person is deleted with the learner. */
   events?: ProductEvents;
   appUrl: string;
+  /** Rollback and promotion notices from the canary guard (OPS_ALERT_EMAIL). */
+  opsAlertEmail?: string;
   now: () => Date;
 }

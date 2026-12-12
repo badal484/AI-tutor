@@ -193,6 +193,9 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
         disputes: await pick(
           "select kind, reason, note, status, resolution, created_at from disputes where user_id = $1",
         ),
+        ratings: await pick(
+          "select session_id, helpful, created_at, updated_at from session_ratings where user_id = $1",
+        ),
         usage: await pick(
           "select kind, quantity, at from usage_ledger where user_id = $1 and kind in ('voice_s','grant_s','topup_s') order by at",
         ),
