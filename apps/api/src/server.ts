@@ -4,8 +4,16 @@ import { buildContainer } from "./container.js";
 import { buildCore } from "./core.js";
 import { logger } from "./lib/logger.js";
 import { startCrons } from "./platform/cron.js";
+import { flushErrors, initErrorReporting, reportError } from "./platform/errors.js";
+import { startDefaultMetrics } from "./platform/metrics.js";
 
 const env = loadEnv();
+startDefaultMetrics("api");
+await initErrorReporting(env, "api");
+process.on("unhandledRejection", (err) => {
+  logger.error({ err }, "unhandled rejection");
+  reportError(err, { kind: "unhandled_rejection" });
+});
 const container = buildContainer(env);
 const core = await buildCore(env, container);
 const app = createApp(container, core);
@@ -28,7 +36,7 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
   process.on(sig, () => {
     logger.info({ sig }, "shutting down");
     for (const s of stops) s();
-    server.close(() => void core.close().finally(() => process.exit(0)));
+    server.close(() => void Promise.all([core.close(), flushErrors()]).finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 10_000).unref();
   });
 }

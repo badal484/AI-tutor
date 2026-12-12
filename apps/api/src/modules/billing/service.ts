@@ -1,3 +1,4 @@
+import { webhookFailures } from "../../platform/metrics.js";
 import { one, type Db, type Queryable } from "../../db/db.js";
 import { ApiError, ConfigError, NonRetryableError } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
@@ -264,6 +265,7 @@ export class BillingService {
       v = await provider.verifyWebhook(raw, headers);
     } catch (err) {
       if (err instanceof ConfigError) throw new ApiError(503, "billing_not_configured", err.message, true);
+      webhookFailures.inc({ provider: provider.id, stage: "verify" });
       throw err;
     }
     return this.d.db.tx(async (q) => {
@@ -303,6 +305,7 @@ export class BillingService {
       });
       return { applied: events.length };
     } catch (err) {
+      if (!(err instanceof RetryLater)) webhookFailures.inc({ provider: provider.id, stage: "process" });
       const message = err instanceof Error ? err.message : String(err);
       await this.d.db.query("update webhook_events set error = $2 where id = $1", [
         webhookEventId,

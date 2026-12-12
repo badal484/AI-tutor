@@ -1,6 +1,8 @@
 import type { Db } from "../db/db.js";
 import { logger } from "../lib/logger.js";
+import { reportError } from "./errors.js";
 import type { JobQueue } from "./jobs.js";
+import { outboxAlerts } from "./metrics.js";
 import type { EventName, OutboxRow } from "./outbox.js";
 
 /** Which workflows each event starts. An event with no route is marked dispatched (analytics only). */
@@ -55,6 +57,9 @@ export class OutboxDispatcher {
           ]);
           const level = attempts >= MAX_ATTEMPTS_BEFORE_ALERT ? "error" : "warn";
           logger[level]({ err, outboxId: row.id, event: row.event, attempts }, "outbox enqueue failed");
+          outboxAlerts.inc();
+          if (attempts === MAX_ATTEMPTS_BEFORE_ALERT)
+            reportError(err, { outbox_id: row.id, event: row.event, attempts });
         }
       }
       return rows.length;

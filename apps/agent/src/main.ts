@@ -3,6 +3,7 @@ import { cli, defineAgent, ServerOptions, type JobContext, type JobProcess, type
 import * as silero from "@livekit/agents-plugin-silero";
 import { fileURLToPath } from "node:url";
 import { loadEnv } from "./config.js";
+import { initErrorReporting, reportError } from "./errors.js";
 import { runSession } from "./livekit/entry.js";
 
 /**
@@ -18,8 +19,14 @@ export default defineAgent<ProcData>({
   },
   entry: async (ctx: JobContext<ProcData>) => {
     const env = loadEnv();
+    await initErrorReporting(env);
     const vad = ctx.proc.userData.vad ?? (await silero.VAD.load());
-    await runSession(ctx, env, vad);
+    try {
+      await runSession(ctx, env, vad);
+    } catch (err) {
+      reportError(err, { room: ctx.room.name });
+      throw err;
+    }
   },
 });
 

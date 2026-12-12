@@ -1,3 +1,4 @@
+import { aiCost } from "../../platform/metrics.js";
 import { one, type Queryable } from "../../db/db.js";
 import { newId } from "../../lib/ids.js";
 
@@ -50,7 +51,8 @@ export class UsageService {
   async record(q: Queryable, e: UsageEntry): Promise<boolean> {
     const r = await q.query(
       `insert into usage_ledger (id, user_id, session_id, kind, quantity, unit_cost_usd, provider, model, reason, idem_key, at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing`,
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing
+       returning (select plan_code from entitlements where user_id = $2) as plan_code`,
       [
         newId(),
         e.userId,
@@ -65,7 +67,12 @@ export class UsageService {
         e.at ?? this.now(),
       ],
     );
-    return r.rowCount > 0;
+    const written = r.rowCount > 0;
+    if (written && e.unitCostUsd && e.provider) {
+      const plan = (r.rows[0] as { plan_code?: string | null } | undefined)?.plan_code ?? "free";
+      aiCost.inc({ provider: e.provider, kind: e.kind, plan }, Math.round(e.quantity) * e.unitCostUsd);
+    }
+    return written;
   }
 
   async entitlement(q: Queryable, userId: string): Promise<Entitlement> {

@@ -24,6 +24,10 @@ const EnvSchema = z.object({
     .default("true")
     .transform((v) => v === "true"),
   LOG_LEVEL: z.string().default("info"),
+  /** Sentry (optional): unrecoverable pipeline errors, tagged with the session id only. */
+  SENTRY_DSN: z.string().optional(),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  SENTRY_RELEASE: z.string().optional(),
 });
 export type AgentEnv = z.infer<typeof EnvSchema>;
 

@@ -1,0 +1,98 @@
+# Alert rules for Prometheus or Grafana Cloud (LLD observability). Thresholds are first estimates;
+# tune them once the pilot shows real traffic. Load with `rule_files: [alerts.yml]`.
+# The API exports these at /metrics (Authorization: Bearer <METRICS_TOKEN>); the worker exports its own
+# counters on METRICS_PORT.
+groups:
+  - name: live-lessons
+    rules:
+      - alert: TutorSlowToAnswer
+        expr: |
+          histogram_quantile(0.95, sum by (le, region) (rate(tutor_first_audio_ms_bucket{hop="e2e"}[15m]))) > 1200
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "Tutor's first audio p95 is over 1.2 s in {{ $labels.region }}"
+          description: Check which hop grew (hop label eot, llm_ttft, tts_ttfb) and whether a fallback is on.
+      - alert: TutorCuttingLearnersOff
+        expr: |
+          sum by (variant) (rate(tutor_turn_cutoff_total[30m]))
+            / clamp_min(sum by (variant) (rate(tutor_turns_total[30m])), 1e-9)
+          > 2 * (
+            sum(rate(tutor_turn_cutoff_total{variant="stable"}[1d]))
+              / clamp_min(sum(rate(tutor_turns_total{variant="stable"}[1d])), 1e-9)
+          )
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The {{ $labels.variant }} release cuts learners off twice as often as stable"
+      - alert: ProviderErrors
+        expr: sum by (provider) (increase(provider_errors_total[5m])) > 5
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.provider }} is failing during lessons"
+          description: >-
+            The LLD alarm is errors over 5% of calls; the agent reports failures only, so this alarms on a
+            count. Compare with tutor_turns_total for the share.
+      - alert: ProviderOnFallback
+        expr: sum by (adapter) (increase(provider_fallback_total[10m])) > 0
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The {{ $labels.adapter }} fallback has been in use for over 10 minutes"
+      - alert: AgentPoolBusy
+        # Set the capacity your load test reached for each pool (here 100 rooms).
+        expr: max by (agent) (agent_rooms_active) > 0.7 * 100
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Agent pool {{ $labels.agent }} is over 70% of its tested capacity"
+
+  - name: background-work
+    rules:
+      - alert: ScoringBacklog
+        expr: max(job_oldest_running_seconds{workflow="score_answer"}) > 600
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: A scoring run has been running for over 10 minutes
+      - alert: OutboxBacklog
+        expr: max(outbox_undispatched) > 500 or max(outbox_oldest_undispatched_seconds) > 120
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: Events are waiting to reach the job queue (dispatcher down or the queue refusing)
+      - alert: ScoresPending
+        expr: max(score_pending_total) > 0.01 * max(answers_scored_24h_total) and max(score_pending_total) > 5
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: Over 1% of the last day's answers are still unscored
+      - alert: WorkflowFailing
+        expr: sum by (workflow) (increase(workflow_failures_total[15m])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $labels.workflow }} failed after all retries (details in Sentry)"
+
+  - name: payments-and-cost
+    rules:
+      - alert: WebhookFailures
+        expr: sum by (provider, stage) (increase(webhook_failures_total[10m])) > 0 or max by (provider) (webhook_events_failing) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.provider }} payment webhooks are failing"
+          description: >-
+            stage=verify is a signature or token problem (check the webhook secret); a failing stored event
+            shows its error in webhook_events.error.
+      - alert: LearnerCostOverHalfPlan
+        expr: max by (plan) (user_month_cost_ratio_max) > 0.5
+        labels: { severity: ticket }
+        annotations:
+          summary: "A learner on {{ $labels.plan }} has used over half their plan price in provider cost this month"
+          description: The admin console's Costs page lists who.
+      - alert: DailyCostOverForecast
+        # Set the forecast to your expected daily spend in US dollars (here $20).
+        expr: sum(increase(ai_cost_usd_total[1d])) > 1.3 * 20
+        labels: { severity: ticket }
+        annotations:
+          summary: Provider spend in the last day is over 130% of the forecast

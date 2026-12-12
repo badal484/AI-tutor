@@ -1,6 +1,12 @@
 import express, { type Router } from "express";
 import { z } from "zod";
-import { EndSchema, EventSchema, HeartbeatSchema, TurnSchema } from "../modules/sessions/schemas.js";
+import {
+  EndSchema,
+  EventSchema,
+  HeartbeatSchema,
+  SignalSchema,
+  TurnSchema,
+} from "../modules/sessions/schemas.js";
 import type { SessionsService } from "../modules/sessions/service.js";
 import { param, route } from "./route.js";
 import { requireService } from "./serviceToken.js";
@@ -63,6 +69,14 @@ export function internalRouter(sessions: SessionsService, secret: string | undef
     route(async (req, res) => {
       const b = EventSchema.parse(req.body);
       res.json(await sessions.event(param(req, "id"), epoch(req), b.fsm_seq, b.kind, b.fsm_state, b.data));
+    }),
+  );
+  r.post(
+    "/sessions/:id/signals",
+    guard,
+    route(async (req, res) => {
+      await sessions.signal(param(req, "id"), epoch(req), SignalSchema.parse(req.body));
+      res.status(202).json({ ok: true });
     }),
   );
   r.post(

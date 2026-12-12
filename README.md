@@ -35,7 +35,8 @@ apps/
                               remembered facts, and the lesson planner that uses them
     src/modules/config/       runtime config registry: canary releases and kill switches
     src/workflows/            background jobs and the events that trigger them
-    src/platform/             outbox, dispatcher, job runner (inline or Hatchet), cron
+    src/platform/             outbox, dispatcher, job runner (inline or Hatchet), cron, metrics
+                              and error reports
     src/http/                 learner routes (/v1), agent routes (/internal), auth, idempotency
     migrations/               Postgres schema, applied in order on start or by `npm run migrate`
     prompts/                  rubric prompt and band descriptors (versioned by content hash)
@@ -51,6 +52,8 @@ apps/
                               live lesson (LiveKit), reports, history, progress, memory, account
   mobile/   React Native CLI learner app for Android and iOS (not Expo); same screens as the web
             app, LiveKit on native WebRTC. Keeps its own node_modules and lockfile
+ops/
+  prometheus/alerts.yml       alert rules for the metrics below
 packages/
   core/     shared by web and mobile: the learner API client, response types, interface strings,
             lesson helpers (captions, timers, gates) and the test doubles both apps' tests use
@@ -149,6 +152,8 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `DEEPGRAM_API_KEY` (agent)                                                                                      | Flux and Nova-3 live speech to text, Aura-2 voices         | live sessions               |
 | `GOOGLE_API_KEY` (agent)                                                                                        | Gemini replies and the Gemini fallback voice               | live sessions               |
 | `OPENAI_API_KEY` (agent)                                                                                        | the fallback LLM when Gemini is slow or down               | optional                    |
+| `METRICS_TOKEN`, `METRICS_PORT`                                                                                 | the scrape token for `/metrics`; the worker's metrics port | monitoring                  |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` (API, worker and agent)                                    | error reports to Sentry, with personal data stripped       | optional                    |
 | `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                                                                           | the region's agent pool; a regional Deepgram host          | optional                    |
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
@@ -300,11 +305,52 @@ new staff member through scanning the QR code). It shows only the pages the role
 To make someone staff, set their role once they have signed in: `update users set role = 'admin'
 where email = 'you@example.com';`.
 
+## Monitoring
+
+Every log line is JSON with `request_id`, and `session_id` and `user_id_hash` (the first 12 hex
+characters of the user id's SHA-256) where they apply. Bodies, transcripts, audio keys, tokens and
+emails are never logged.
+
+**Metrics.** The API serves Prometheus metrics at `GET /metrics`. Set `METRICS_TOKEN` and scrape with
+`Authorization: Bearer <token>`; without a token the endpoint is open in development and turned off in
+production. The worker has no HTTP server, so set `METRICS_PORT` (for example 9464) to give it one for
+its own counters. The voice agent sends its measurements to the API, so one scrape covers lessons too.
+
+| Metric                                                      | Where it comes from                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `tutor_first_audio_ms{hop,mode,variant,region}`             | the agent's per-turn hops (`eot`, `stt`, `llm_ttft`, `tts_ttfb`, `e2e`)   |
+| `tutor_turns_total`, `tutor_turn_cutoff_total`              | tutor turns, and the ones the learner talked over within 1.5 s of pausing |
+| `provider_errors_total`, `provider_fallback_total`          | pipeline errors and switches to a fallback provider, from the agent       |
+| `agent_rooms_active{agent}`                                 | lessons live now, by agent pool (from the database)                       |
+| `job_oldest_running_seconds{workflow}`                      | the oldest workflow run still running (from `job_runs`)                   |
+| `outbox_undispatched`, `outbox_oldest_undispatched_seconds` | events not yet sent to the job queue                                      |
+| `score_pending_total`, `answers_scored_24h_total`           | answers unscored after 15 minutes, and the day's answers                  |
+| `webhook_failures_total`, `webhook_events_failing`          | payment webhooks that failed verification or processing                   |
+| `ai_cost_usd_total{provider,kind,plan}`                     | provider cost as it is written to the usage ledger                        |
+| `user_month_cost_ratio_max{plan}`                           | the highest learner cost this month as a share of their plan price        |
+| `workflow_failures_total`, `http_request_duration_seconds`  | jobs that failed every retry; request time by route template              |
+
+The database gauges are read at scrape time (cached for 10 seconds), so every API replica reports the
+same value; dashboards should take the `max`. Alert rules for all of these, with the LLD's thresholds,
+are in `ops/prometheus/alerts.yml`. Two of them need your numbers: the agent pool's tested capacity
+and the daily cost forecast.
+
+**Error reports.** With `SENTRY_DSN` set, the API, the worker and the agent send unexpected errors to
+Sentry: 500s with the route, request, session and hashed user ids; workflows that failed every retry;
+outbox rows stuck for 20 attempts; and lessons that hit an unrecoverable pipeline error. The SDK is
+set to collect no user details, headers, cookies, bodies, query strings or local variables, and each
+event is scrubbed again before it is sent.
+
+Not built yet: traces (OpenTelemetry to Langfuse and Tempo) and PostHog product events. The learner
+signals that the canary guard reads (thumbs, "that wasn't wrong", disputes) are already rows in
+Postgres.
+
 ## API
 
 | Method and path                   | Who             | What                                                               |
 | --------------------------------- | --------------- | ------------------------------------------------------------------ |
 | `GET /healthz`                    | anyone          | liveness                                                           |
+| `GET /metrics`                    | scrape token    | Prometheus metrics (see Monitoring)                                |
 | `GET /v1/pilot/config`            | anyone          | consent version, accent groups, questions                          |
 | `POST /v1/pilot/items`            | recorder, admin | multipart upload (`audio` + metadata), `Idempotency-Key` supported |
 | `GET /v1/pilot/items`             | admin           | every answer with who has graded it                                |
@@ -338,7 +384,7 @@ Learner routes (`/v1`, a Supabase sign-in token as `Authorization: Bearer`):
 | `GET /v1/reviews/due`                          | mistakes due for review today (the learner's 4 a.m. day)       |
 
 Agent routes (`/internal/sessions/:id/…`, the service token the API hands the agent): `bootstrap`,
-`turns/:idx/audio`, `turns`, `heartbeat`, `events`, `end`. LiveKit posts room events to
+`turns/:idx/audio`, `turns`, `heartbeat`, `events`, `signals` (health counts for metrics), `end`. LiveKit posts room events to
 `POST /webhooks/livekit`. `POST` routes that create things accept an `Idempotency-Key` header.
 
 Billing routes: `GET /v1/billing/plans`, `POST /v1/billing/checkout` (Stripe Checkout),

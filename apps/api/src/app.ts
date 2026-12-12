@@ -10,11 +10,25 @@ import { internalRouter } from "./http/internal.js";
 import { v1Router } from "./http/v1.js";
 import { makeAuth } from "./http/auth.js";
 import { ApiError } from "./lib/errors.js";
+import { shortHash } from "./lib/hash.js";
 import { logger } from "./lib/logger.js";
+import { reportError } from "./platform/errors.js";
+import { httpMetrics, metricsHandler, routeLabel, setDbGaugeSource } from "./platform/metrics.js";
 import { PILOT_QUESTIONS } from "./modules/pilot/questions.js";
 import { ACCENT_GROUPS, NewItemSchema, PILOT_CONSENT_VERSION } from "./modules/pilot/types.js";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
+
+const SESSION_IN_PATH = /\/sessions\/([0-9a-f-]{36})/i;
+/** The ids every log line and error report carries (LLD observability): never the raw user id. */
+function traceIds(req: Request, res: Response): Record<string, string | undefined> {
+  const userId = req.user?.userId;
+  return {
+    request_id: res.locals.requestId as string | undefined,
+    session_id: SESSION_IN_PATH.exec(req.originalUrl)?.[1],
+    user_id_hash: userId ? shortHash(userId) : undefined,
+  };
+}
 const route =
   (fn: Handler) =>
   (req: Request, res: Response, next: NextFunction): void => {
@@ -39,7 +53,17 @@ export function createApp(c: Container, core?: Core): express.Express {
     res.setHeader("referrer-policy", "no-referrer");
     next();
   });
-  app.use(pinoHttp({ logger, genReqId: (_req, res) => res.locals.requestId as string }));
+  app.use(httpMetrics);
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (_req, res) => res.locals.requestId as string,
+      customProps: (req, res) => {
+        const { session_id, user_id_hash } = traceIds(req as Request, res as Response);
+        return { ...(session_id ? { session_id } : {}), ...(user_id_hash ? { user_id_hash } : {}) };
+      },
+    }),
+  );
   app.use((req, res, next) => {
     const origin = req.header("origin");
     const allowed = c.env.CORS_ORIGIN.split(",").map((s) => s.trim());
@@ -66,6 +90,14 @@ export function createApp(c: Container, core?: Core): express.Express {
     if (req.path.startsWith("/webhooks/") && req.path !== "/webhooks/livekit") return next();
     return (req.path.startsWith("/internal/") ? agentJson : smallJson)(req, res, next);
   });
+
+  app.get("/metrics", metricsHandler(c.env.METRICS_TOKEN, c.env.NODE_ENV));
+  if (core) {
+    setDbGaugeSource({
+      db: core.db,
+      fxToUsd: () => core.config.get<Record<string, number>>("billing:fx_to_usd", { USD: 1, INR: 0.012 }),
+    });
+  }
 
   app.get("/healthz", (_req, res) => {
     res.json({ ok: true });
@@ -224,6 +256,7 @@ export function createApp(c: Container, core?: Core): express.Express {
       e = new ApiError(400, "invalid_json", "Request body is not valid JSON");
     } else {
       req.log?.error({ err }, "unhandled error");
+      reportError(err, { ...traceIds(req, res), route: `${req.method} ${routeLabel(req)}` });
       e = new ApiError(500, "internal", "Something went wrong", true);
     }
     res.status(e.status).json({

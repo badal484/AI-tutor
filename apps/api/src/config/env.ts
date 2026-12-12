@@ -118,6 +118,14 @@ const EnvSchema = z.object({
   GOOGLE_PUBSUB_SERVICE_ACCOUNT: optionalString, // the account the push subscription signs tokens as
   BILLING_GRACE_DAYS: z.coerce.number().int().min(0).max(30).default(3),
 
+  // Observability. /metrics needs "Authorization: Bearer <METRICS_TOKEN>" when the token is set, and is
+  // off in production without one. METRICS_PORT gives the worker its own /metrics listener.
+  METRICS_TOKEN: optionalString,
+  METRICS_PORT: z.coerce.number().int().positive().optional(),
+  SENTRY_DSN: optionalString,
+  SENTRY_ENVIRONMENT: optionalString,
+  SENTRY_RELEASE: optionalString,
+
   FFMPEG_PATH: z.string().default("ffmpeg"),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(25),
 });

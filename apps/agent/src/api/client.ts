@@ -6,6 +6,7 @@ import {
   type EventKind,
   type HeartbeatOut,
   type TurnIn,
+  type Signal,
 } from "./types.js";
 
 /** Another agent took over this session (a higher epoch): stop at once and say nothing. */
@@ -158,6 +159,11 @@ export class TutorApi {
       fsm_state: fsmState,
       data,
     });
+  }
+
+  /** Sends a health signal; never throws and never retries, because it only feeds a counter. */
+  async signal(sig: Signal): Promise<void> {
+    await this.call<unknown>("POST", "/signals", sig, { timeoutMs: 3_000 }).catch(() => undefined);
   }
 
   end(reason: EndReason, billableS: number) {

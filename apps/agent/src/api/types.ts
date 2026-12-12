@@ -153,3 +153,9 @@ export const EVENT_KINDS = [
   "state",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
+
+/** Health signals for the API's metrics (LLD observability). Best effort: a lost one costs a count. */
+export type Signal =
+  | { kind: "turn_cutoff"; cefr?: string }
+  | { kind: "fallback"; adapter: "stt" | "llm" | "tts"; provider?: string }
+  | { kind: "provider_error"; provider: string; error_kind: string };

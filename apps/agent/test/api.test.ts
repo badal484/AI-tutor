@@ -132,6 +132,24 @@ describe("TutorApi", () => {
   });
 });
 
+describe("health signals", () => {
+  it("posts a signal once and swallows a failure, because it only feeds a counter", async () => {
+    const ok = api(() => ({ status: 202, json: { ok: true } }));
+    await ok.a.signal({ kind: "fallback", adapter: "stt", provider: "deepgram.STT" });
+    expect(ok.calls).toEqual([
+      expect.objectContaining({
+        method: "POST",
+        path: "/signals",
+        body: { kind: "fallback", adapter: "stt", provider: "deepgram.STT" },
+      }),
+    ]);
+    const down = api(() => ({ status: 503, json: { error: { code: "unavailable", retryable: true } } }));
+    await expect(down.a.signal({ kind: "turn_cutoff" })).resolves.toBeUndefined();
+    expect(down.calls).toHaveLength(1);
+    expect(down.sleeps).toEqual([]);
+  });
+});
+
 describe("TurnWriter", () => {
   function setup(handler: Handler, maxTurns?: number) {
     const { a, calls } = api(handler);
