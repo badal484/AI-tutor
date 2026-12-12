@@ -117,7 +117,7 @@ function ReportView({
           )}
         </div>
       </section>
-      <RateLesson sessionId={sessionId} initial={rating} />
+      <RateLesson key={sessionId} sessionId={sessionId} initial={rating} />
       <h2>{t("report.answers")}</h2>
       {report.answers.map((a, n) => (
         <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} n={n + 1} />

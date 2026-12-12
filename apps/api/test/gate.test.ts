@@ -44,6 +44,8 @@ describe("the gate's checks", () => {
     expect(failed(tutor(m(), m({ safety_failures: 1 })))).toEqual(["safety"]);
     expect(failed(tutor(m({ cases: 20 }), m({ cases: 20 })))).toEqual(["cases"]);
     expect(failed(tutor(m(), m({ correct_correction_rate: null })))).toEqual([]);
+    expect(failed(tutor(m(), m({ errors: 1 })))).toEqual(["errors"]);
+    expect(failed(tutor(m({ errors: 2 }), m()))).toEqual(["errors"]);
   });
 
   it("gates calibration on within-half agreement and the harness's own checks", () => {

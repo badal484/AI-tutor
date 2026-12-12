@@ -157,6 +157,14 @@ export class GeminiEmbedder implements Embedder {
       const out = (res.embeddings ?? []).map((e) => e.values ?? []);
       if (out.length !== texts.length)
         throw new ProviderError("gemini returned the wrong number of embeddings", "gemini", true);
+      // The response carries no token count, so the input is metered at about four characters a token.
+      const chars = texts.reduce((n, t) => n + t.length, 0);
+      meterUsage({
+        kind: "llm_in_tok",
+        provider: "gemini",
+        model: this.model,
+        quantity: Math.ceil(chars / 4),
+      });
       return out;
     } catch (err) {
       if (err instanceof ProviderError) throw err;

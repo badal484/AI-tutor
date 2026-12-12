@@ -25,8 +25,14 @@ export class LangfuseTraceStore implements TraceStore {
     this.auth = `Basic ${Buffer.from(`${publicKey}:${secretKey}`).toString("base64")}`;
   }
 
+  /**
+   * Lists up to MAX_PAGES pages, deletes what it found, and if the listing went on past that, fails with a
+   * retryable error so the delete_user workflow runs it again for the rest. It never reports done while
+   * traces it didn't reach remain.
+   */
   async deleteUser(userIdHash: string): Promise<number> {
     const ids: string[] = [];
+    let more = false;
     for (let page = 1; page <= MAX_PAGES; page++) {
       const q = new URLSearchParams({ userId: userIdHash, limit: String(PAGE), page: String(page) });
       const res = await this.call(`/api/public/traces?${q.toString()}`, { method: "GET" });
@@ -35,6 +41,7 @@ export class LangfuseTraceStore implements TraceStore {
       ids.push(...found);
       const last = body.meta?.totalPages ?? (found.length < PAGE ? page : page + 1);
       if (found.length === 0 || page >= last) break;
+      if (page === MAX_PAGES) more = true;
     }
     for (let i = 0; i < ids.length; i += PAGE) {
       await this.call("/api/public/traces", {
@@ -43,6 +50,12 @@ export class LangfuseTraceStore implements TraceStore {
         body: JSON.stringify({ traceIds: ids.slice(i, i + PAGE) }),
       });
     }
+    if (more)
+      throw new ProviderError(
+        `langfuse: deleted ${ids.length} traces, more remain for this user`,
+        "langfuse",
+        true,
+      );
     return ids.length;
   }
 

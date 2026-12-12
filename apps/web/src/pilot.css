@@ -1,5 +1,14 @@
 /* The scoring pilot's record and grade pages (/pilot), unchanged in look. */
 .pilot {
+  /* Always light: the app's dark-mode colours would put pale labels and input text on these white cards. */
+  color-scheme: light;
+  --ink: #1d2330;
+  --ink-2: #1d2330;
+  --muted: #5b6475;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --line: #c9ceda;
+  --line-strong: #9aa2b2;
   font-family:
     system-ui,
     -apple-system,

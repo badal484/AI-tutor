@@ -533,7 +533,8 @@ export function assessmentWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
       });
       // Step 6b: the plan is decided; one LLM call may reword its intro line, outside the transaction.
       if (d.planner.phrase) {
-        const line = await d.planner.phrase(out.plan);
+        const phrase = d.planner.phrase.bind(d.planner);
+        const line = await metered(usageOf(d), d.db, { ...who, userId: out.userId }, () => phrase(out.plan));
         if (line !== out.plan.intro_line) {
           await d.db.query(
             `update learner_profiles set next_plan = jsonb_set(next_plan, '{intro_line}', to_jsonb($2::text))

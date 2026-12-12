@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { newId } from "../src/lib/ids.js";
 import { registry } from "../src/platform/metrics.js";
 import { makeCore, type TestCore } from "./core-helpers.js";
 
@@ -166,5 +167,36 @@ describe("Grafana dashboards", () => {
         }),
         sql,
       ).rejects.toThrow(/permission denied/);
+  });
+
+  it("counts what a partly refunded payment kept as revenue", async () => {
+    const db = tc.core.db;
+    const plan = await db.query<{ id: string }>("select id from plans where code = 'plus_month'");
+    const [user, sub, pay] = [newId(), newId(), newId()];
+    await db.query("insert into users (id, email) values ($1, $2)", [user, `${user}@example.com`]);
+    await db.query(
+      `insert into subscriptions (id, user_id, plan_id, provider, provider_sub_id, status, last_event_at)
+       values ($1, $2, $3, 'stripe', $4, 'active', now())`,
+      [sub, user, plan.rows[0]!.id, `sub_${sub}`],
+    );
+    await db.query(
+      `insert into payments (id, subscription_id, user_id, provider, provider_payment_id, amount_minor, currency,
+         tax_minor, fee_minor, status, raw, created_at)
+       values ($1, $2, $3, 'stripe', $4, 1000, 'USD', 100, 50, 'partially_refunded', '{}', now() - interval '1 day')`,
+      [pay, sub, user, `in_${pay}`],
+    );
+    await db.query(
+      `insert into refunds (id, payment_id, user_id, amount_minor, currency, reason, status)
+       values ($1, $2, $3, 250, 'USD', 'test', 'succeeded')`,
+      [newId(), pay, user],
+    );
+    const margin = targets.find((x) => x.panel === "Gross margin per plan, selected range")!;
+    const out = await db.tx(async (t) => {
+      await t.query("set local role grafana_ro");
+      return t.query<Record<string, unknown>>(fillSql(margin.t.rawSql!));
+    });
+    const row = out.rows.find((r) => r.Plan === "plus_month")!;
+    expect(Number(row["Payments"])).toBe(1);
+    expect(Number(row["Revenue (USD)"])).toBeCloseTo(6); // 10.00 less 2.50 refunded, 1.00 tax, 0.50 fee
   });
 });

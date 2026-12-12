@@ -267,6 +267,22 @@ describe("Langfuse", () => {
     expect((calls[3]!.body as { traceIds: string[] }).traceIds).toEqual(["t100"]);
   });
 
+  it("deletes what it found and asks to be run again when a learner has more than 20,000 traces", async () => {
+    let deleted = 0;
+    const fake = (async (url: string, init: RequestInit) => {
+      if (init.method === "DELETE") {
+        deleted += (JSON.parse(String(init.body)) as { traceIds: string[] }).traceIds.length;
+        return new Response("{}", { status: 200 });
+      }
+      const page = Number(new URL(url).searchParams.get("page"));
+      const data = Array.from({ length: 100 }, (_, i) => ({ id: `p${page}-${i}` }));
+      return Response.json({ data, meta: { totalPages: 250 } });
+    }) as unknown as typeof fetch;
+    const store = new LangfuseTraceStore("pk", "sk", undefined, fake);
+    await expect(store.deleteUser("abc")).rejects.toMatchObject({ provider: "langfuse", retryable: true });
+    expect(deleted).toBe(20_000);
+  });
+
   it("retries later when Langfuse is down", async () => {
     const fake = (async () => new Response("no", { status: 503 })) as unknown as typeof fetch;
     const store = new LangfuseTraceStore("pk", "sk", undefined, fake);

@@ -190,6 +190,23 @@ describe("what the API measures", () => {
     expect(snap.scorePending).toBe(0);
   });
 
+  it("counts a late answer once even when it has a row per engine run", async () => {
+    tc = await makeCore();
+    const now = new Date();
+    const old = new Date(now.getTime() - 3_600_000);
+    const [turn, sid, user] = [newId(), newId(), newId()];
+    for (const engine of ["e1", "e2"]) {
+      await tc.core.db.query(
+        `insert into assessments (id, turn_id, session_id, user_id, engine_version, status, created_at)
+         values ($1, $2, $3, $4, $5, 'pending', $6)`,
+        [newId(), turn, sid, user, engine, old],
+      );
+    }
+    const snap = await readDbSnapshot({ db: tc.core.db, fxToUsd: async () => ({}), now: () => now });
+    expect(snap.scorePending).toBe(1);
+    expect(snap.answers24h).toBe(1);
+  });
+
   it("counts a payment webhook whose signature fails", async () => {
     tc = await makeCore({ env: STRIPE_ENV });
     const before = await value("webhook_failures_total", { provider: "stripe", stage: "verify" });

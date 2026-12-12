@@ -137,7 +137,7 @@ function ReportView({
         )}
         {report.failed_answers > 0 && <Muted>{t("report.failed", { count: report.failed_answers })}</Muted>}
       </Card>
-      <RateLesson sessionId={sessionId} initial={rating} />
+      <RateLesson key={sessionId} sessionId={sessionId} initial={rating} />
       <H2>{t("report.answers")}</H2>
       {report.answers.map((a, i) => (
         <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} n={i + 1} />

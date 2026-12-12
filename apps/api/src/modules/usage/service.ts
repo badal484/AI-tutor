@@ -12,7 +12,7 @@ export interface UsageEntry {
   sessionId?: string | null;
   kind: UsageKind;
   quantity: number;
-  idemKey: string; // natural key: a retried write with the same key and time is dropped
+  idemKey: string; // natural key: a later write with the same key is dropped (kept 35 days in usage_idem)
   at?: Date;
   unitCostUsd?: number | null;
   provider?: string | null;
@@ -62,9 +62,15 @@ export class UsageService {
       e = { ...e, provider: normalizeProvider(e.provider) };
       e.unitCostUsd = await this.prices.unitCost(q, e.provider!, e.model, e.kind);
     }
+    // The key is claimed in usage_idem in the same statement: a second copy of this write, even one sent
+    // at the same moment, waits on that row and then inserts nothing.
     const r = await q.query(
-      `insert into usage_ledger (id, user_id, session_id, kind, quantity, unit_cost_usd, provider, model, reason, idem_key, at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing
+      `with claimed as (
+         insert into usage_idem (idem_key, at) values ($10, $11) on conflict do nothing returning idem_key
+       )
+       insert into usage_ledger (id, user_id, session_id, kind, quantity, unit_cost_usd, provider, model, reason, idem_key, at)
+       select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 from claimed
+       on conflict do nothing
        returning (select plan_code from entitlements where user_id = $2) as plan_code`,
       [
         newId(),
@@ -99,18 +105,10 @@ export class UsageService {
     uses: MeteredUse[],
   ): Promise<number> {
     let n = 0;
-    const since = new Date(this.now().getTime() - 2 * 86_400_000);
     for (const u of uses) {
       const quantity = Math.ceil(u.quantity);
       if (quantity <= 0) continue;
       const idemKey = `${runKey}:${u.kind}:${normalizeProvider(u.provider)}:${u.model}`.slice(0, 300);
-      // The ledger's unique key includes the time (it is partitioned by it), so a write retried a moment
-      // later is caught here instead.
-      const seen = await q.query("select 1 from usage_ledger where idem_key = $1 and at >= $2 limit 1", [
-        idemKey,
-        since,
-      ]);
-      if (seen.rowCount > 0) continue;
       const wrote = await this.record(q, {
         userId: who.userId,
         sessionId: who.sessionId ?? null,

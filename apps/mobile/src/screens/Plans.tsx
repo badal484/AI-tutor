@@ -211,8 +211,17 @@ function Picker({
             )}
             <View style={{ gap: 8 }}>
               {[
-                t("billing.minutes", { minutes: each(p.voice_minutes) }),
-                ...(p.mock_tests > 0 ? [t("billing.mocks", { count: each(p.mock_tests) })] : []),
+                // A yearly plan's allowance is for the whole year, to use in any month.
+                t(p.interval === "year" ? "billing.minutesYear" : "billing.minutes", {
+                  minutes: p.voice_minutes.toLocaleString("en"),
+                }),
+                ...(p.mock_tests > 0
+                  ? [
+                      t(p.interval === "year" ? "billing.mocksYear" : "billing.mocks", {
+                        count: p.mock_tests,
+                      }),
+                    ]
+                  : []),
                 t("billing.feedback"),
                 t("billing.memory"),
               ].map((line) => (

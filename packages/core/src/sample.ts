@@ -315,20 +315,29 @@ export function createSampleWorld(opts: { me?: (m: Me) => Me } = {}) {
       current = { ...current, consents: { ...current.consents, [kind]: granted } };
       return { status: 201, body: { ok: true } };
     })
-    .on("GET /v1/home", () => ({
-      body: {
-        me: current,
-        last_report: {
-          session_id: "s1",
-          status: "ready",
-          overall: report("s1", "ielts_coach", 6.5).overall,
-          at: sessions[0]!.created_at,
+    .on("GET /v1/home", () => {
+      // The newest lesson that has ended, as the real API answers: a lesson just finished shows first.
+      const last = sessions.find((x) => x.status === "ended");
+      return {
+        body: {
+          me: current,
+          last_report: last
+            ? {
+                session_id: last.id,
+                status: last.report_status ?? "pending",
+                overall:
+                  last.report_status === "ready"
+                    ? report(last.id, last.mode, bands[last.id] ?? 6).overall
+                    : null,
+                at: last.created_at,
+              }
+            : null,
+          streak_days: 4,
+          due_reviews: memory.due_reviews,
+          now: iso(Date.now()),
         },
-        streak_days: 4,
-        due_reviews: memory.due_reviews,
-        now: iso(Date.now()),
-      },
-    }))
+      };
+    })
     .on("GET /v1/lessons/next", (c) => {
       const mode = new URL(`http://x${c.path}`).searchParams.get("mode") ?? "ielts_coach";
       return {

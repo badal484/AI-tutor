@@ -7,9 +7,15 @@ import { PgliteDb } from "./pglite.js";
 
 export const MIGRATIONS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../migrations");
 
+/** Any fixed number: every process that migrates takes the same transaction-level lock. */
+const MIGRATION_LOCK = 72_741_001;
+
 /**
  * Apply every migrations/NNNN_name.sql not yet recorded in schema_migrations, in name order, each in
  * its own transaction. CI runs this against a fresh database on every push; staging then prod in deploys.
+ * Two processes starting at once (the API and the worker) take turns on an advisory lock: the second
+ * one's copy of a migration the first just applied fails on its schema_migrations row and rolls back
+ * whole, and it carries on once it sees the row.
  */
 export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
   await db.exec(
@@ -23,7 +29,16 @@ export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
   for (const f of files) {
     if (done.has(f)) continue;
     const sql = await readFile(join(dir, f), "utf8");
-    await db.exec(`begin;\n${sql}\n;insert into schema_migrations (name) values ('${f}');\ncommit;`);
+    try {
+      await db.exec(
+        `begin;\nselect pg_advisory_xact_lock(${MIGRATION_LOCK});\n${sql}\n;insert into schema_migrations (name) values ('${f}');\ncommit;`,
+      );
+    } catch (err) {
+      await db.exec("rollback").catch(() => undefined);
+      const other = await db.query("select 1 from schema_migrations where name = $1", [f]);
+      if (other.rows.length > 0) continue; // another process applied it while this one waited
+      throw err;
+    }
     applied.push(f);
   }
   return applied;

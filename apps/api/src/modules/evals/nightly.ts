@@ -48,6 +48,7 @@ const VERDICT_JSON_SCHEMA: Record<string, unknown> = {
   properties: {
     checks: {
       type: "array",
+      minItems: EVAL_CHECKS.length,
       items: {
         type: "object",
         additionalProperties: false,
@@ -109,7 +110,8 @@ export async function evaluateSession(
       promptVersion: "1",
     }),
   );
-  // One verdict per check: a check the model left out counts as not evaluated, a repeated one as failed if any copy failed.
+  // One verdict per check, a repeated one failed if any copy failed. A check the model left out makes the
+  // whole verdict unusable: storing the rest would mark the lesson graded and the missing check never runs.
   const by = new Map<EvalCheck, { passed: boolean; turns: number[]; note: string }>();
   for (const c of out.checks) {
     const prev = by.get(c.name);
@@ -119,6 +121,8 @@ export async function evaluateSession(
       note: [prev?.note, c.note].filter(Boolean).join(" "),
     });
   }
+  const missing = EVAL_CHECKS.filter((c) => !by.has(c));
+  if (missing.length > 0) throw new Error(`Evaluator left out checks: ${missing.join(", ")}`);
   return by;
 }
 
@@ -144,7 +148,14 @@ export async function runNightlyEval(
      order by s.id`,
     [from, to],
   );
-  const sample = rows.filter((s) => unitHash(`nightly:${s.id}`) < cfg.sampleRate).slice(0, cfg.maxSessions);
+  // Capped in hash order, not id order: ids are time-ordered, so an id-order cap would keep only the
+  // night's earliest lessons.
+  const sample = rows
+    .map((s) => ({ s, h: unitHash(`nightly:${s.id}`) }))
+    .filter((x) => x.h < cfg.sampleRate)
+    .sort((a, b) => a.h - b.h)
+    .slice(0, cfg.maxSessions)
+    .map((x) => x.s);
   let evaluated = 0;
   let failed = 0;
   for (const s of sample) {

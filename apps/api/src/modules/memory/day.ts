@@ -70,3 +70,11 @@ export function learnerDayEnd(at: Date, tz: string | null | undefined): Date {
   const next = new Date(Date.UTC(y, m - 1, d + 1));
   return zonedToUtc(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), ROLLOVER_HOUR, zone);
 }
+
+/** When the learner day containing `at` began: that day's 04:00 in their zone, which is 23 or 25 hours
+ * before its end on a day the clocks change. */
+export function learnerDayStart(at: Date, tz: string | null | undefined): Date {
+  const zone = safeZone(tz);
+  const [y, m, d] = learnerDay(at, zone).split("-").map(Number) as [number, number, number];
+  return zonedToUtc(y, m, d, ROLLOVER_HOUR, zone);
+}

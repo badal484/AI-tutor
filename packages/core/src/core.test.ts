@@ -185,4 +185,21 @@ describe("the sample world", () => {
     await api.rateLesson("s1", false);
     expect((await api.report("s1")).rating).toBe(false);
   });
+
+  it("shows the lesson just finished on Home, not the oldest sample one", async () => {
+    const { createSampleWorld } = await import("./sample.js");
+    const world = createSampleWorld();
+    const api = new LearnerCoreApi({
+      base: "http://api.test",
+      token: async () => "tok",
+      device: "web",
+      fetcher: world.fetcher,
+    });
+    expect((await api.home()).last_report?.session_id).toBe("s1");
+    const started = await api.startSession("everyday", { idempotencyKey: "k1" });
+    await api.endSession(started.session.id);
+    const home = await api.home();
+    expect(home.last_report?.session_id).toBe(started.session.id);
+    expect(home.last_report?.status).toBe("pending");
+  });
 });

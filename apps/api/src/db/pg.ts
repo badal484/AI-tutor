@@ -43,7 +43,17 @@ export class PgDb implements Db {
   }
 
   async exec(sql: string): Promise<void> {
-    await this.pool.query(sql);
+    // One connection for the whole script, rolled back on error, so a failed migration never hands
+    // the pool a connection still inside an aborted transaction.
+    const client = await this.pool.connect();
+    try {
+      await client.query(sql);
+    } catch (err) {
+      await client.query("rollback").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async close(): Promise<void> {

@@ -10,6 +10,7 @@ import { parsePlanIds, regionFor } from "../src/modules/billing/catalog.js";
 import { GooglePlayBilling } from "../src/modules/billing/google.js";
 import { transition } from "../src/modules/billing/service.js";
 import { formEncode, stripeSnapshot, verifyStripeSignature } from "../src/modules/billing/stripe.js";
+import { readDbSnapshot } from "../src/platform/metrics.js";
 import {
   APPLE_DIR,
   APPLE_ENV,
@@ -314,6 +315,9 @@ describe("Stripe checkout and webhooks", () => {
     expect(
       await one(tc!.core.db, "select id from payments where provider_payment_id = 'in_early'"),
     ).toBeNull();
+    // Waiting isn't failing: the failing-webhooks gauge doesn't count it.
+    const waiting = await readDbSnapshot({ db: tc!.core.db, fxToUsd: async () => ({}) });
+    expect(waiting.webhooksFailing).toEqual([]);
     await deliver("evt_sub", "customer.subscription.created", stripeSub("sub_1", learner.id, nowS()));
     tc!.clock.advance(60_000);
     await tc!.queue.drain();

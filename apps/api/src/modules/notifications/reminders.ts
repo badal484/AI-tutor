@@ -1,7 +1,7 @@
 import type { Db } from "../../db/db.js";
 import { newId } from "../../lib/ids.js";
 import { logger } from "../../lib/logger.js";
-import { learnerDay, learnerDayEnd, localHour, safeZone } from "../memory/day.js";
+import { learnerDay, learnerDayEnd, learnerDayStart, localHour, safeZone } from "../memory/day.js";
 import type { Notifier } from "./notifier.js";
 
 /**
@@ -62,7 +62,7 @@ export async function sendPracticeReminders(d: ReminderDeps) {
     if (hour !== u.reminder_hour || isQuiet(hour, u.quiet_start, u.quiet_end)) continue;
     const day = learnerDay(now, zone);
     const dayEnd = learnerDayEnd(now, zone);
-    const dayStart = new Date(dayEnd.getTime() - 86_400_000);
+    const dayStart = learnerDayStart(now, zone);
     const practised = await d.db.query(
       "select 1 from sessions where user_id = $1 and created_at >= $2 and status <> 'failed' limit 1",
       [u.id, dayStart],

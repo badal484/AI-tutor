@@ -264,7 +264,8 @@ export function v1Router(d: V1Deps): Router {
       const a = await d.sessions.turnAudio(uid(req), uuidParam(param(req, "id"), "session"), idx);
       if ("url" in a && a.url) return void res.json({ url: a.url });
       res.setHeader("cache-control", "private, no-store");
-      res.type("audio/webm").send((a as { body: Buffer }).body);
+      const stored = a as { body: Buffer; contentType: string };
+      res.type(stored.contentType).send(stored.body);
     }),
   );
 
