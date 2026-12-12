@@ -1,0 +1,89 @@
+import { config } from "dotenv";
+
+config({ quiet: true }); // apps/api/.env, when present; real environment variables win
+import { z } from "zod";
+
+/**
+ * Every setting comes from the environment. Provider keys are optional here so the
+ * server, the tests and the evaluation harness all start without them; each provider
+ * checks for its own key when it is first used and fails with a ConfigError naming it.
+ */
+const optionalString = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined || v.trim() === "" ? undefined : v.trim()));
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(8080),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  CORS_ORIGIN: z.string().default("http://localhost:5173"),
+
+  // Where pilot answers, grades, step results, scores and reports live on disk.
+  DATA_DIR: z.string().default("./data"),
+
+  // Answer audio storage: "local" (DATA_DIR/audio) or "imagekit".
+  STORAGE_PROVIDER: z.enum(["local", "imagekit"]).default("local"),
+  IMAGEKIT_PRIVATE_KEY: optionalString,
+  IMAGEKIT_URL_ENDPOINT: optionalString,
+  IMAGEKIT_FOLDER: z.string().default("/ai-tutor/pilot-audio"),
+
+  // Speech to text for scoring (Deepgram Nova-3, pre-recorded).
+  DEEPGRAM_API_KEY: optionalString,
+  DEEPGRAM_MODEL: z.string().default("nova-3"),
+  DEEPGRAM_LANGUAGE: z.string().default("en"),
+
+  // Pronunciation (Azure Pronunciation Assessment).
+  AZURE_SPEECH_KEY: optionalString,
+  AZURE_SPEECH_REGION: optionalString,
+  AZURE_PRON_LOCALE: z.string().default("en-US"),
+
+  // Rubric LLM and relevance embeddings.
+  GEMINI_API_KEY: optionalString,
+  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
+  OPENAI_API_KEY: optionalString,
+  OPENAI_MODEL: z.string().default("gpt-4o-mini"),
+
+  // Pilot access. Grader ids come from the token, so a grader can't label as someone else.
+  RECORDER_TOKEN: optionalString,
+  ADMIN_TOKEN: optionalString,
+  GRADER_TOKENS: optionalString, // "trainer_a:longrandomtoken,trainer_b:otherlongtoken"
+
+  // Scoring inputs that live in files.
+  CEFR_WORDLIST_PATH: optionalString, // "word,level" lines; enables above_b1_share
+  CALIBRATION_DIR: z.string().default("./calibration"), // fitted models and live.json
+  RUBRIC_PROMPT_FILE: z.string().default("rubric/v1.md"),
+  RUBRIC_DESCRIPTORS_FILE: z.string().default("descriptors/ielts_speaking_paraphrase_v1.md"),
+  RELEVANCE_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+
+  FFMPEG_PATH: z.string().default("ffmpeg"),
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(25),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid environment: ${issues}`);
+  }
+  return parsed.data;
+}
+
+export function parseGraderTokens(raw: string | undefined): Map<string, string> {
+  const byToken = new Map<string, string>();
+  if (!raw) return byToken;
+  for (const pair of raw.split(",")) {
+    const [graderId, token] = pair.split(":").map((s) => s.trim());
+    if (!graderId || !token) throw new Error(`GRADER_TOKENS entry "${pair}" must look like grader_id:token`);
+    if (token.length < 16)
+      throw new Error(`GRADER_TOKENS token for ${graderId} must be at least 16 characters`);
+    byToken.set(token, graderId);
+  }
+  return byToken;
+}
