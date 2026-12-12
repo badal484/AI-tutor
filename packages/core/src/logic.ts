@@ -20,6 +20,10 @@ export const DISPUTE_REASONS: DisputeReason[] = [
 ];
 export const TARGET_BANDS = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9];
 export const DAILY_MINUTES = [5, 10, 15, 20, 30];
+/** Hours a daily practice reminder can be set for, all outside the default quiet hours (21:00 to 08:00). */
+export const REMINDER_HOURS = [8, 9, 12, 13, 18, 19, 20] as const;
+/** The reminder choice that turns reminders off (stored as reminder_hour null). */
+export const NO_REMINDER = -1;
 export const VARIETIES = ["international", "us", "uk"] as const;
 export const GOALS: Goal[] = ["ielts", "interview", "everyday"];
 export const RETENTIONS = [0.8, 0.85, 0.9, 0.95] as const;

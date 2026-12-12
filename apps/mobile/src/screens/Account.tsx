@@ -3,7 +3,10 @@ import {
   DAILY_MINUTES,
   EXPORT_POLL_MS,
   formatDate,
+  formatHour,
   minutes,
+  NO_REMINDER,
+  REMINDER_HOURS,
   type ConsentKind,
   planLabel,
 } from "@ai-tutor/core";
@@ -41,6 +44,7 @@ export function Account({ navigation }: TabProps<"Account">) {
   const { me, refresh } = useMe();
   const [name, setName] = useState(me.display_name ?? "");
   const [daily, setDaily] = useState(me.profile.daily_minutes);
+  const [reminder, setReminder] = useState<number>(me.reminder_hour ?? NO_REMINDER);
   const [savedProfile, setSavedProfile] = useState(false);
   const [exportId, setExportId] = useState<string | null>(null);
   const [exportText, setExportText] = useState<string | null>(null);
@@ -135,6 +139,23 @@ export function Account({ navigation }: TabProps<"Account">) {
           value={daily}
           onChange={setDaily}
         />
+        <Options
+          label={t("account.reminder")}
+          options={[
+            NO_REMINDER,
+            // A reminder set to another hour elsewhere stays selectable.
+            ...[
+              ...new Set([
+                ...REMINDER_HOURS,
+                ...(me.reminder_hour === null || me.reminder_hour === undefined ? [] : [me.reminder_hour]),
+              ]),
+            ].sort((a, b) => a - b),
+          ]}
+          value={reminder}
+          onChange={setReminder}
+          render={(h) => (h === NO_REMINDER ? t("account.reminderOff") : formatHour(h))}
+        />
+        <Muted>{t("account.reminderHint")}</Muted>
         <Button
           title={t("account.save")}
           onPress={() => {
@@ -143,6 +164,7 @@ export function Account({ navigation }: TabProps<"Account">) {
               await api.patchProfile({
                 ...(name.trim() ? { display_name: name.trim() } : {}),
                 daily_minutes: daily,
+                reminder_hour: reminder === NO_REMINDER ? null : reminder,
               });
               await refresh();
               setSavedProfile(true);

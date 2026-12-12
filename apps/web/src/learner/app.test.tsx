@@ -412,6 +412,29 @@ describe("progress chart", () => {
 });
 
 describe("account", () => {
+  it("sets a daily practice reminder and turns it off", async () => {
+    let current = me();
+    const server = new FakeServer()
+      .on("GET /v1/me", () => ({ body: current }))
+      .on("PATCH /v1/me/profile", (c) => {
+        current = { ...current, ...(c.body as object) };
+        return { body: current };
+      });
+    renderApp("/account", { server, auth: new FakeAuth() });
+    const select = (await screen.findByLabelText(/Daily reminder/)) as HTMLSelectElement;
+    expect(select.value).toBe("-1");
+    await userEvent.selectOptions(select, "18");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(server.last("PATCH", "/v1/me/profile")!.body).toMatchObject({ reminder_hour: 18 }),
+    );
+    await userEvent.selectOptions(select, "-1");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(server.last("PATCH", "/v1/me/profile")!.body).toMatchObject({ reminder_hour: null }),
+    );
+  });
+
   it("changes a consent and asks before deleting", async () => {
     let current = me();
     const server = new FakeServer()

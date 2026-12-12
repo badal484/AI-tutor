@@ -436,6 +436,31 @@ describe("memory and account", () => {
     expect(server.last("PATCH", "/v1/me/settings/learning")?.body).toEqual({ strictness: 2 });
   });
 
+  it("sets a daily practice reminder and turns it off", async () => {
+    let current = me();
+    const server = new FakeServer()
+      .on("GET /v1/me", () => ({ body: current }))
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("PATCH /v1/me/profile", (c) => {
+        current = { ...current, ...(c.body as object) };
+        return { body: current };
+      });
+    await renderApp({ server });
+    await fireEvent.press(await screen.findByLabelText(/^Account, tab/));
+    await fireEvent.press(await screen.findByRole("radio", { name: "6 PM" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(server.last("PATCH", "/v1/me/profile")?.body).toMatchObject({ reminder_hour: 18 }),
+    );
+    await screen.findByText("Saved");
+    await fireEvent.press(screen.getByRole("radio", { name: "Off" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(server.last("PATCH", "/v1/me/profile")?.body).toMatchObject({ reminder_hour: null }),
+    );
+  });
+
   it("shares the data export and deletes the account only after typing DELETE", async () => {
     let polls = 0;
     const server = signedInServer()

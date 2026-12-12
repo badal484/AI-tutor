@@ -41,6 +41,11 @@ export function safeZone(tz: string | null | undefined): string {
   }
 }
 
+/** The hour (0 to 23) on the clock in `tz` at `at`. */
+export function localHour(at: Date, tz: string | null | undefined): number {
+  return parts(at, safeZone(tz)).h;
+}
+
 /** YYYY-MM-DD of the learner day that contains `at`. */
 export function learnerDay(at: Date, tz: string | null | undefined): string {
   const p = parts(new Date(at.getTime() - ROLLOVER_HOUR * 3600_000), safeZone(tz));

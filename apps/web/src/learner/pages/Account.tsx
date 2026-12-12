@@ -2,7 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.js";
-import { ACCOUNT_CONSENTS, DAILY_MINUTES, EXPORT_POLL_MS, type ConsentKind } from "@ai-tutor/core";
+import {
+  ACCOUNT_CONSENTS,
+  DAILY_MINUTES,
+  EXPORT_POLL_MS,
+  formatHour,
+  NO_REMINDER,
+  REMINDER_HOURS,
+  type ConsentKind,
+} from "@ai-tutor/core";
 import { Icon } from "../icons.js";
 import { formatDate, minutes, useApi, useMe } from "../state.js";
 import { Avatar, Bar, PageHead, planLabel } from "../ui.js";
@@ -15,6 +23,7 @@ export function Account() {
   const { me, refresh } = useMe();
   const [name, setName] = useState(me.display_name ?? "");
   const [daily, setDaily] = useState(String(me.profile.daily_minutes));
+  const [reminder, setReminder] = useState(String(me.reminder_hour ?? NO_REMINDER));
   const [savedProfile, setSavedProfile] = useState(false);
   const [exportId, setExportId] = useState<string | null>(null);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
@@ -49,6 +58,7 @@ export function Account() {
       await api.patchProfile({
         ...(name.trim() ? { display_name: name.trim() } : {}),
         daily_minutes: Number(daily),
+        reminder_hour: Number(reminder) === NO_REMINDER ? null : Number(reminder),
       });
       await refresh();
       setSavedProfile(true);
@@ -124,6 +134,28 @@ export function Account() {
                   </option>
                 ))}
               </select>
+            </label>
+            <label>
+              {t("account.reminder")}
+              <select value={reminder} onChange={(e) => setReminder(e.target.value)}>
+                <option value={NO_REMINDER}>{t("account.reminderOff")}</option>
+                {/* A reminder set to another hour elsewhere stays selectable. */}
+                {[
+                  ...new Set([
+                    ...REMINDER_HOURS,
+                    ...(me.reminder_hour === null || me.reminder_hour === undefined
+                      ? []
+                      : [me.reminder_hour]),
+                  ]),
+                ]
+                  .sort((a, b) => a - b)
+                  .map((h) => (
+                    <option key={h} value={h}>
+                      {formatHour(h)}
+                    </option>
+                  ))}
+              </select>
+              <span className="muted small hint">{t("account.reminderHint")}</span>
             </label>
             <div className="row">
               <button type="submit">{t("account.save")}</button>
