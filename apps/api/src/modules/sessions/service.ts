@@ -135,7 +135,17 @@ export class SessionsService {
     const user = await this.d.users.get(userId);
     if (!user.adult_confirmed)
       throw new ApiError(403, "age_not_confirmed", "Confirm you are 18 or over first");
-    const runtime = await this.d.config.resolve(userId, input.mode);
+    const resolved = await this.d.config.resolve(userId, input.mode);
+    // The learner's own correction strictness (Settings) wins over the mode default (LLD correction policy).
+    const strict = await one<{ value: unknown }>(
+      this.d.db,
+      "select value from learner_params where user_id = $1 and key = 'strictness'",
+      [userId],
+    );
+    const runtime: RuntimeConfig =
+      strict && (strict.value === 0 || strict.value === 1 || strict.value === 2)
+        ? { ...resolved, correction_policy: { ...resolved.correction_policy, strictness: strict.value } }
+        : resolved;
     const region = pickRegion(await this.regions(), user.country);
     const toDelete: string[] = [];
 
@@ -560,14 +570,26 @@ export class SessionsService {
     fsmSeq: number,
     kind: string,
     state: Record<string, unknown>,
+    data?: Record<string, unknown>,
   ) {
     const s = await this.load(sessionId);
     this.fence(s, epoch);
-    const r = await this.d.db.query(
-      `update sessions set fsm_seq = $3, fsm_state = $4::jsonb
-       where id = $1 and agent_epoch = $2 and fsm_seq < $3 and status = 'live'`,
-      [sessionId, epoch, fsmSeq, json({ ...state, last_event: kind })],
-    );
+    const r = await this.d.db.tx(async (q) => {
+      const u = await q.query(
+        `update sessions set fsm_seq = $3, fsm_state = $4::jsonb
+         where id = $1 and agent_epoch = $2 and fsm_seq < $3 and status = 'live'`,
+        [sessionId, epoch, fsmSeq, json({ ...state, last_event: kind })],
+      );
+      // Learner memory reads drills, retries and live corrections back at wrap-up (LLD apply_session).
+      if (u.rowCount > 0 && kind !== "state") {
+        await q.query(
+          `insert into session_events (id, session_id, user_id, epoch, fsm_seq, kind, data)
+           values ($1,$2,$3,$4,$5,$6,$7::jsonb) on conflict (session_id, epoch, fsm_seq) do nothing`,
+          [newId(), sessionId, s.user_id, epoch ?? 0, fsmSeq, kind, json(data ?? {})],
+        );
+      }
+      return u;
+    });
     if (r.rowCount === 0) {
       const cur = await this.load(sessionId);
       this.fence(cur, epoch); // the epoch moved between the read and the write

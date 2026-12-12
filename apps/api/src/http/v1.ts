@@ -5,6 +5,8 @@ import { one } from "../db/db.js";
 import { ApiError } from "../lib/errors.js";
 import { MODES } from "../modules/config/runtime.js";
 import type { LessonPlanner } from "../modules/content/planner.js";
+import { ParamsPatchSchema } from "../modules/memory/params.js";
+import type { LearnerMemory } from "../modules/memory/service.js";
 import { CorrectionFeedbackSchema, DisputeSchema, type ReportsService } from "../modules/reports/service.js";
 import { CreateSessionSchema } from "../modules/sessions/schemas.js";
 import type { SessionsService } from "../modules/sessions/service.js";
@@ -22,6 +24,7 @@ export interface V1Deps {
   sessions: SessionsService;
   reports: ReportsService;
   planner: LessonPlanner;
+  memory: LearnerMemory;
   storage: StorageProvider;
 }
 
@@ -123,9 +126,44 @@ export function v1Router(d: V1Deps): Router {
   r.get(
     "/home",
     route(async (req, res) => {
-      const [me, home] = await Promise.all([d.users.me(uid(req)), d.reports.home(uid(req))]);
-      res.json({ ...home, me });
+      const [me, home, due] = await Promise.all([
+        d.users.me(uid(req)),
+        d.reports.home(uid(req)),
+        d.memory.dueReviews(d.db, uid(req)),
+      ]);
+      res.json({ ...home, me, due_reviews: due.length });
     }),
+  );
+
+  // Learner memory: everything remembered is visible, and facts can be edited or deleted (LLD memory facts).
+  r.get(
+    "/me/memory",
+    route(async (req, res) => void res.json(await d.memory.view(uid(req)))),
+  );
+  r.patch(
+    "/me/memory/facts/:id",
+    route(async (req, res) => {
+      const body = z.object({ text: z.string() }).strict().parse(req.body);
+      res.json(await d.memory.editFact(uid(req), uuidParam(param(req, "id"), "fact"), body.text));
+    }),
+  );
+  r.delete(
+    "/me/memory/facts/:id",
+    route(
+      async (req, res) =>
+        void res.json(await d.memory.deleteFact(uid(req), uuidParam(param(req, "id"), "fact"))),
+    ),
+  );
+  r.patch(
+    "/me/settings/learning",
+    route(
+      async (req, res) =>
+        void res.json(await d.memory.patchSettings(uid(req), ParamsPatchSchema.parse(req.body))),
+    ),
+  );
+  r.get(
+    "/reviews/due",
+    route(async (req, res) => void res.json({ reviews: await d.memory.dueReviews(d.db, uid(req)) })),
   );
   r.get(
     "/lessons/next",
@@ -137,6 +175,8 @@ export function v1Router(d: V1Deps): Router {
         minutes: plan.minutes,
         objectives: plan.objectives,
         questions: plan.questions.length,
+        reviews: plan.review_items.length,
+        target_structures: plan.target_structures,
         intro_line: plan.intro_line,
       });
     }),

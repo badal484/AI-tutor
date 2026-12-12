@@ -178,6 +178,7 @@ export function createApp(c: Container, core?: Core): express.Express {
         sessions: core.sessions,
         reports: core.reports,
         planner: core.planner,
+        memory: core.memory,
         storage: c.storage,
       }),
     );

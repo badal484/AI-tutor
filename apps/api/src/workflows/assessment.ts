@@ -13,9 +13,11 @@ import {
   CRITERIA,
   type AnswerScore,
   type FlaggedItem,
+  type PatternCheck,
   type RubricResult,
 } from "../modules/assessment/types.js";
 import type { Mode } from "../modules/config/runtime.js";
+import { TAXONOMY_BY_KEY } from "../modules/content/taxonomy.js";
 import { emit } from "../platform/outbox.js";
 import { RetryLater, type JobInput, type WorkflowDef } from "../platform/jobs.js";
 import type { WorkflowDeps } from "./deps.js";
@@ -54,6 +56,7 @@ interface TurnForScoring {
 
 export interface StoredScore extends AnswerScore {
   corrections: FlaggedItem[]; // kind "error" only: variety and style differences are never corrected
+  pattern_checks?: PatternCheck[]; // rubric v2, for the learner's open mistakes only
 }
 
 /** Score one turn with the current pipeline; returns the stored assessment. */
@@ -116,15 +119,27 @@ export async function scoreTurn(d: WorkflowDeps, turnId: string, opts: { superse
   const raw = await d.storage.get({ key: turn.audio_key, fileId: turn.audio_file_id ?? undefined });
   const { wav } = await normalizeAudio(raw, d.ffmpegPath);
   const part = (turn.part === 1 || turn.part === 2 || turn.part === 3 ? turn.part : 1) as 1 | 2 | 3;
+  // The learner's top five open mistakes, so the rubric can see correct use (LLD FSRS evidence).
+  const { rows: open } = await d.db.query<{ mistake_key: string }>(
+    `select mistake_key from mistakes where user_id = $1 and status in ('open','practising')
+     order by occurrences desc, last_seen_at desc limit 5`,
+    [turn.user_id],
+  );
+  const openPatterns = open
+    .map((m) => ({ key: m.mistake_key, description: TAXONOMY_BY_KEY.get(m.mistake_key)?.description ?? "" }))
+    .filter((p) => p.description && !p.key.endsWith(":other"));
   const score = await scoreAnswer(deps, {
     answerId: turn.id,
     wav,
-    context: { part, question: turn.question_text ?? "" },
+    context: { part, question: turn.question_text ?? "", openPatterns },
   });
   const rubric = await steps.get<RubricResult>(turn.id, stepKeys.rubric);
   const stored: StoredScore = {
     ...score,
     corrections: (rubric?.out.errors ?? []).filter((e) => e.kind === "error"),
+    pattern_checks: (rubric?.out.pattern_checks ?? []).filter((c) =>
+      openPatterns.some((p) => p.key === c.mistake_key),
+    ),
   };
   await upsert(
     score.status,
@@ -322,10 +337,11 @@ export function assessmentWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
         );
         throw new RetryLater(WAIT_STEP_MS);
       }
-      return d.db.tx(async (q) => {
+      const prepared = d.memory.prepare ? await d.memory.prepare(sessionId) : undefined;
+      const out = await d.db.tx(async (q) => {
         const rep = await writeReport(d, q, sessionId, false);
         const s = rep.input.session;
-        const delta = await d.memory.applySession(q, sessionId);
+        const delta = await d.memory.applySession(q, sessionId, prepared);
         if (s.mode === "placement" && (rep.body.overall.band !== null || rep.body.overall.range[1] > 0)) {
           const band = rep.body.overall.band ?? (rep.body.overall.range[0] + rep.body.overall.range[1]) / 2;
           const cefr = cefrFromBand(band);
@@ -343,7 +359,19 @@ export function assessmentWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
           );
           await q.query("update learner_profiles set cefr = $2 where user_id = $1", [s.user_id, cefr]);
         }
-        const nextMode: Mode = s.mode === "placement" ? "ielts_coach" : s.mode;
+        const goal = await one<{ goal: string | null }>(
+          q,
+          "select goal from learner_profiles where user_id = $1",
+          [s.user_id],
+        );
+        const nextMode: Mode =
+          s.mode !== "placement"
+            ? s.mode
+            : goal?.goal === "interview"
+              ? "interview"
+              : goal?.goal === "everyday"
+                ? "everyday"
+                : "ielts_coach";
         const plan = await d.planner.plan(q, s.user_id, nextMode, { seed: `${sessionId}:next` });
         await q.query(
           "update learner_profiles set next_plan = $2::jsonb, next_plan_at = $3 where user_id = $1",
@@ -366,8 +394,20 @@ export function assessmentWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
             },
           );
         }
-        return { status: rep.status, version: rep.version, memory: delta };
+        return { status: rep.status, version: rep.version, memory: delta, plan, userId: s.user_id };
       });
+      // Step 6b: the plan is decided; one LLM call may reword its intro line, outside the transaction.
+      if (d.planner.phrase) {
+        const line = await d.planner.phrase(out.plan);
+        if (line !== out.plan.intro_line) {
+          await d.db.query(
+            `update learner_profiles set next_plan = jsonb_set(next_plan, '{intro_line}', to_jsonb($2::text))
+             where user_id = $1 and next_plan_at = $3`,
+            [out.userId, line, now],
+          );
+        }
+      }
+      return { status: out.status, version: out.version, memory: out.memory };
     },
   };
 

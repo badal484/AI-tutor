@@ -50,7 +50,15 @@ export const HeartbeatSchema = z
   })
   .strict();
 
-export const EVENT_KINDS = ["flag_error", "start_drill", "next_question", "part_changed", "state"] as const;
+export const EVENT_KINDS = [
+  "flag_error",
+  "start_drill",
+  "drill_result",
+  "retry_result",
+  "next_question",
+  "part_changed",
+  "state",
+] as const;
 export const EventSchema = z
   .object({
     fsm_seq: z.number().int().min(1),
@@ -59,7 +67,8 @@ export const EventSchema = z
     data: z.record(z.string(), z.unknown()).optional(),
   })
   .strict()
-  .refine((e) => JSON.stringify(e.fsm_state).length <= 32_000, "fsm_state is too large");
+  .refine((e) => JSON.stringify(e.fsm_state).length <= 32_000, "fsm_state is too large")
+  .refine((e) => JSON.stringify(e.data ?? {}).length <= 4_000, "data is too large");
 
 export const AGENT_END_REASONS = [
   "completed",

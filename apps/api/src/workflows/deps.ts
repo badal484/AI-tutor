@@ -5,9 +5,11 @@ import type { LessonPlanner } from "../modules/content/planner.js";
 import type { StorageProvider } from "../modules/storage/types.js";
 import type { Notifier } from "../modules/notifications/notifier.js";
 
-/** The learner-memory module plugs in here; until then nothing is learned from a session. */
+/** The learner-memory module (LearnerMemory) plugs in here; noMemory learns nothing. */
 export interface LearnerMemoryHook {
-  applySession(q: Queryable, sessionId: string): Promise<Record<string, unknown>>;
+  /** Optional slow part (one LLM call), run before the wrap-up transaction and cached for retries. */
+  prepare?(sessionId: string): Promise<unknown>;
+  applySession(q: Queryable, sessionId: string, prepared?: unknown): Promise<object>;
   forgetUser(q: Queryable, userId: string): Promise<void>;
 }
 

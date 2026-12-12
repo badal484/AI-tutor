@@ -1,3 +1,4 @@
+import type { FactCurator } from "../src/modules/memory/facts.js";
 import { SignJWT } from "jose";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -30,10 +31,12 @@ export interface TestCore {
   cleanup(): Promise<void>;
 }
 
-export async function makeCore(): Promise<TestCore> {
+export async function makeCore(opts: { curator?: FactCurator } = {}): Promise<TestCore> {
   const t = await tempDir();
   const clock = {
-    now: new Date("2026-12-12T10:00:00Z"),
+    // Far in the future, so rows that use the wall clock (outbox available_at)
+    // are always due by the test clock.
+    now: new Date("2030-01-07T10:00:00Z"),
     advance(ms: number) {
       this.now = new Date(this.now.getTime() + ms);
     },
@@ -58,6 +61,7 @@ export async function makeCore(): Promise<TestCore> {
     livekit,
     notifier,
     now,
+    curator: opts.curator,
     pipeline: async () => {
       const { steps: _s, ...rest } = deps;
       return rest;

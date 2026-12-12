@@ -42,6 +42,10 @@ const EnvSchema = z.object({
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
   GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
+  // Learner memory: the fact curator (Flash-Lite) and the plan's intro line (Flash). Both are skipped
+  // without GEMINI_API_KEY: facts are then not learned and the intro line is the template sentence.
+  MEMORY_LLM_MODEL: z.string().default("gemini-2.5-flash-lite"),
+  PLAN_LLM_MODEL: z.string().default("gemini-2.5-flash"),
   OPENAI_API_KEY: optionalString,
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
 
@@ -53,7 +57,7 @@ const EnvSchema = z.object({
   // Scoring inputs that live in files.
   CEFR_WORDLIST_PATH: optionalString, // "word,level" lines; enables above_b1_share
   CALIBRATION_DIR: z.string().default("./calibration"), // fitted models and live.json
-  RUBRIC_PROMPT_FILE: z.string().default("rubric/v1.md"),
+  RUBRIC_PROMPT_FILE: z.string().default("rubric/v2.md"),
   RUBRIC_DESCRIPTORS_FILE: z.string().default("descriptors/ielts_speaking_paraphrase_v1.md"),
   RELEVANCE_ENABLED: z
     .enum(["true", "false"])

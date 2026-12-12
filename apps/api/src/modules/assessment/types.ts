@@ -80,8 +80,18 @@ export const FlaggedItemSchema = z.object({
   category: z.string(),
   kind: z.enum(["error", "variety", "style"]),
   severity: z.enum(["minor", "major"]),
+  /** A mistake taxonomy key (rubric v2), or "other"; learner memory re-checks it deterministically. */
+  mistake_key: z.string().optional(),
 });
 export type FlaggedItem = z.infer<typeof FlaggedItemSchema>;
+
+/** Rubric v2: was one of the learner's open mistake patterns used correctly in this answer? */
+export const PatternCheckSchema = z.object({
+  mistake_key: z.string(),
+  used_correctly: z.boolean(),
+  quote: z.string(),
+});
+export type PatternCheck = z.infer<typeof PatternCheckSchema>;
 
 export const RawCriterionSchema = z.object({
   evidence_for: z.array(z.string()),
@@ -100,6 +110,7 @@ export const RubricOutSchema = z.object({
   lr: RawCriterionSchema,
   gra: RawCriterionSchema,
   intelligibility_notes: z.array(z.string()),
+  pattern_checks: z.array(PatternCheckSchema).optional(),
 });
 export type RubricOut = z.infer<typeof RubricOutSchema>;
 
@@ -135,4 +146,6 @@ export interface AnswerScore {
 export interface QuestionContext {
   part: 1 | 2 | 3;
   question: string;
+  /** The learner's top open mistake keys, so the rubric can check for correct use (rubric v2). */
+  openPatterns?: { key: string; description: string }[];
 }

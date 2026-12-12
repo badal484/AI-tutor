@@ -1,5 +1,7 @@
 import { sweepSessions } from "../modules/sessions/service.js";
 import type { JobInput, WorkflowDef } from "../platform/jobs.js";
+import type { Db } from "../db/db.js";
+import { MIN_COHORT } from "../modules/memory/mastery.js";
 import type { WorkflowDeps } from "./deps.js";
 
 const minuteKey = (d: Date) => d.toISOString().slice(0, 16);
@@ -28,6 +30,16 @@ export function maintenanceWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
         await d.db.query("select create_month_partitions(date_trunc('month', now())::date, 3)");
         return { ok: true };
       },
+    },
+    {
+      // 03:00 IST: cohort priors by first language, level and goal, only for groups of 50 or more learners
+      // (LLD population patterns). Priors seed a new learner's mastery; they never write into anyone's own rows.
+      name: "cohort_priors",
+      idemKey: () => dayKey(d.now()),
+      retries: 2,
+      timeoutSeconds: 600,
+      crons: ["30 21 * * *"],
+      run: () => refreshCohortPriors(d.db, d.now()),
     },
     {
       // 02:30 IST: expire idempotency keys, old outbox rows, finished job guards and old exports.
@@ -101,3 +113,31 @@ export const RECOVERABLE = [
   "user.export_requested",
   "dispute.resolved",
 ];
+
+/** Rebuild cohort_priors from learners' own estimates (three or more observations of a skill). */
+export async function refreshCohortPriors(db: Db, now: Date) {
+  return db.tx(async (q) => {
+    const { rows } = await q.query<{ cohort_key: string; skill: string; mastery: string; learners: number }>(
+      `with learners as (
+         select p.user_id,
+                lower(coalesce(p.first_language, 'unknown')) || '|' || coalesce(lp.value #>> '{}', p.cefr, 'unknown')
+                  || '|' || coalesce(p.goal, 'unknown') as cohort_key
+         from learner_profiles p
+         join users u on u.id = p.user_id and u.deleted_at is null
+         left join learner_params lp on lp.user_id = p.user_id and lp.key = 'level')
+       select l.cohort_key, m.skill, round(avg(m.mastery), 3)::text as mastery, count(distinct m.user_id)::int as learners
+       from skill_mastery m join learners l on l.user_id = m.user_id
+       where m.observations >= 3
+       group by l.cohort_key, m.skill having count(distinct m.user_id) >= $1`,
+      [MIN_COHORT],
+    );
+    await q.query("delete from cohort_priors");
+    for (const r of rows) {
+      await q.query(
+        "insert into cohort_priors (cohort_key, skill, mastery, learners, computed_at) values ($1,$2,$3,$4,$5)",
+        [r.cohort_key, r.skill, Number(r.mastery), r.learners, now],
+      );
+    }
+    return { priors: rows.length };
+  });
+}

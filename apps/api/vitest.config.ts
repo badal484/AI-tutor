@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     environment: "node",
+    // Full sessions run on PGlite in memory; under parallel files a busy CI box can pass 5 seconds.
+    testTimeout: 30_000,
     // Tests never call real providers; make sure a stray key in a developer's shell can't change that.
     env: {
       DEEPGRAM_API_KEY: "",

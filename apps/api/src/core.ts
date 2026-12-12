@@ -10,11 +10,15 @@ import { logger } from "./lib/logger.js";
 import type { PublishedAgreement } from "./modules/assessment/aggregate.js";
 import { engineVersions, type PipelineDeps } from "./modules/assessment/pipeline.js";
 import { ConfigRegistry } from "./modules/config/registry.js";
-import { FormatPlanner, type LessonPlanner } from "./modules/content/planner.js";
+import { GeminiJsonLlm } from "./modules/assessment/providers/llm.js";
+import type { LessonPlanner } from "./modules/content/planner.js";
 import { seedContent } from "./modules/content/repo.js";
+import { type FactCurator, LlmFactCurator, noCurator } from "./modules/memory/facts.js";
+import { LlmPlanPhraser, MemoryPlanner } from "./modules/memory/planner.js";
+import { LearnerMemory } from "./modules/memory/service.js";
 import { LogNotifier, ResendNotifier, type Notifier } from "./modules/notifications/notifier.js";
 import { ReportsService } from "./modules/reports/service.js";
-import { ProfileCards, type LearnerCards } from "./modules/sessions/card.js";
+import type { LearnerCards } from "./modules/sessions/card.js";
 import {
   DisabledLiveKit,
   FakeLiveKit,
@@ -27,7 +31,6 @@ import { UsersService } from "./modules/users/service.js";
 import { OutboxDispatcher } from "./platform/dispatcher.js";
 import { InlineQueue, type JobInput, type JobQueue, type WorkflowDef } from "./platform/jobs.js";
 import {
-  noMemory,
   noPayments,
   type LearnerMemoryHook,
   type PaymentsHook,
@@ -43,6 +46,7 @@ export interface Core {
   users: UsersService;
   config: ConfigRegistry;
   planner: LessonPlanner;
+  memory: LearnerMemory;
   sessions: SessionsService;
   reports: ReportsService;
   livekit: LiveKitGateway;
@@ -62,6 +66,8 @@ export interface CoreOverrides {
   planner?: LessonPlanner;
   cards?: LearnerCards;
   memory?: LearnerMemoryHook;
+  /** Proposes learner facts after a session; the default uses MEMORY_LLM_MODEL when a key is set. */
+  curator?: FactCurator;
   payments?: PaymentsHook;
   queue?: (db: Db, defs: WorkflowDef<JobInput>[]) => JobQueue;
   now?: () => Date;
@@ -99,8 +105,18 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
   const usage = new UsageService(now);
   const users = new UsersService(db, usage, now);
   const config = new ConfigRegistry(db, 60_000);
-  const planner = o.planner ?? new FormatPlanner();
-  const cards = o.cards ?? new ProfileCards();
+  const gemini = (model: string) =>
+    env.GEMINI_API_KEY ? new GeminiJsonLlm(env.GEMINI_API_KEY, model) : null;
+  const curatorLlm = gemini(env.MEMORY_LLM_MODEL);
+  const phraserLlm = gemini(env.PLAN_LLM_MODEL);
+  const memory = new LearnerMemory(
+    db,
+    o.curator ?? (curatorLlm ? new LlmFactCurator(curatorLlm) : noCurator),
+    now,
+  );
+  const planner =
+    o.planner ?? new MemoryPlanner(memory, phraserLlm ? new LlmPlanPhraser(phraserLlm) : null, now);
+  const cards = o.cards ?? memory;
   const livekit = o.livekit ?? buildLiveKit(env);
   const notifier =
     o.notifier ??
@@ -144,7 +160,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     pipeline,
     ffmpegPath: env.FFMPEG_PATH,
     planner,
-    memory: o.memory ?? noMemory,
+    memory: o.memory ?? memory,
     payments: o.payments ?? noPayments,
     notifier,
     published: () => loadPublished(env.CALIBRATION_DIR),
@@ -169,6 +185,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     users,
     config,
     planner,
+    memory,
     sessions,
     reports,
     livekit,
