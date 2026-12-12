@@ -15,9 +15,11 @@ export type EventName =
   | "subscription.changed"
   | "user.deletion_requested"
   | "user.export_requested"
+  | "release.proposed"
   | "release.approved"
   | "release.rolled_back"
   | "release.promoted"
+  | "release.gated"
   | "consent.changed"
   | "dispute.resolved";
 

@@ -360,3 +360,9 @@ audio.block {
     padding: 12px 14px;
   }
 }
+
+.gate-checks {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--danger);
+}

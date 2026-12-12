@@ -100,7 +100,12 @@ export interface Release {
   from_version: string;
   to_version: string;
   rationale: string;
-  gate_results: { passed?: boolean } | null;
+  gate_results: {
+    passed?: boolean;
+    checks?: { name: string; passed: boolean; detail: string }[];
+    suites?: string[];
+    error?: string;
+  } | null;
   status: string;
   canary_pct: number | null;
   approved_by: string | null;
@@ -212,7 +217,6 @@ export class AdminApi {
     to_version: string;
     rationale: string;
     canary_pct?: number;
-    gate_results?: { passed: boolean } & Record<string, unknown>;
   }) => this.send<Release>("POST", "/releases", b);
   approveRelease = (id: string) => this.send<Release>("POST", `/releases/${encodeURIComponent(id)}/approve`);
   rollbackRelease = (id: string, reason?: string) =>

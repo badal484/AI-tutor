@@ -6,8 +6,9 @@ import { Alert, Empty, errText, Head, Show, Status, useAsync, when } from "../ui
 const LIVE = new Set(["approved", "shadow", "canary", "promoted"]);
 
 /**
- * Prompt, setting, calibration and policy releases. A release can be approved only after the eval gate
- * passed, and approving needs a fresh authenticator code; a live release can be rolled back.
+ * Prompt, setting, calibration and policy releases. A new release goes to the offline eval gate first;
+ * it can be approved only once the gate passed, and approving needs a fresh authenticator code. A live
+ * release can be rolled back; the hourly canary guard also rolls back or promotes on its own.
  */
 export function Releases() {
   const { api } = useStaff();
@@ -70,6 +71,7 @@ function ReleaseCard({ r, onDone }: { r: Release; onDone: () => void }) {
     }
   };
   const gate = r.gate_results?.passed;
+  const failedChecks = (r.gate_results?.checks ?? []).filter((c) => !c.passed);
   return (
     <article className="card">
       <div className="spread">
@@ -84,11 +86,27 @@ function ReleaseCard({ r, onDone }: { r: Release; onDone: () => void }) {
       <p>{r.rationale}</p>
       <p className="row small">
         <span className={`status ${gate ? "good" : gate === false ? "bad" : ""}`}>
-          {gate ? "Eval gate passed" : gate === false ? "Eval gate failed" : "No eval result"}
+          {gate
+            ? "Eval gate passed"
+            : gate === false
+              ? "Eval gate failed"
+              : r.status === "gating"
+                ? "Eval gate running"
+                : "No eval result"}
         </span>
         {r.canary_pct !== null && <span className="muted">Canary {r.canary_pct}%</span>}
         {r.approved_at && <span className="muted">Approved {when(r.approved_at)}</span>}
       </p>
+      {(failedChecks.length > 0 || r.gate_results?.error) && (
+        <ul className="small gate-checks">
+          {r.gate_results?.error && <li>{r.gate_results.error}</li>}
+          {failedChecks.map((c) => (
+            <li key={c.name}>
+              {c.name.replace(/_/g, " ")}: {c.detail}
+            </li>
+          ))}
+        </ul>
+      )}
       <Alert error={error} />
       {r.status === "proposed" && (
         <div className="actions">
@@ -143,7 +161,6 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
     to_version: "",
     rationale: "",
     canary: "10",
-    gate: "",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,15 +169,6 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    let gate: ({ passed: boolean } & Record<string, unknown>) | undefined;
-    if (f.gate.trim()) {
-      try {
-        gate = JSON.parse(f.gate) as { passed: boolean };
-      } catch {
-        setError("The eval result isn't valid JSON. Paste the file the eval command wrote.");
-        return;
-      }
-    }
     setBusy(true);
     try {
       await api.proposeRelease({
@@ -170,7 +178,6 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         to_version: f.to_version.trim(),
         rationale: f.rationale.trim(),
         canary_pct: Number(f.canary),
-        ...(gate ? { gate_results: gate } : {}),
       });
       onDone();
     } catch (err) {
@@ -195,7 +202,7 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         </label>
         <label>
           Target
-          <input value={f.target} placeholder="tutor:ielts_coach" onChange={set("target")} />
+          <input value={f.target} placeholder="prompt:everyday_chat" onChange={set("target")} />
         </label>
         <label>
           From version
@@ -214,16 +221,10 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         Why
         <textarea rows={3} maxLength={2000} value={f.rationale} onChange={set("rationale")} />
       </label>
-      <label>
-        Eval result (JSON from the eval command, optional)
-        <textarea
-          rows={3}
-          className="mono"
-          value={f.gate}
-          onChange={set("gate")}
-          placeholder='{"passed": true}'
-        />
-      </label>
+      <p className="small muted">
+        The offline eval gate runs on its own once you propose: replayed answers and test personas for a
+        prompt, setting or policy, or the locked scoring set for a calibration.
+      </p>
       <Alert error={error} />
       <div className="actions">
         <button type="submit" disabled={busy || !ready}>

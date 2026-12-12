@@ -261,7 +261,7 @@ export function createApp(c: Container, core?: Core): express.Express {
         res.json({ received: true, duplicate: out.duplicate });
       }),
     );
-    app.use("/internal", internalRouter(core.sessions, c.env.INTERNAL_SERVICE_SECRET));
+    app.use("/internal", internalRouter(core.sessions, c.env.INTERNAL_SERVICE_SECRET, core.gate));
     app.use("/admin", adminRouter({ db: core.db, auth: core.auth, admin: core.admin }));
     app.use(
       "/v1",

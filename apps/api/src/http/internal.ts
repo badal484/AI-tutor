@@ -9,7 +9,8 @@ import {
 } from "../modules/sessions/schemas.js";
 import type { SessionsService } from "../modules/sessions/service.js";
 import { param, route } from "./route.js";
-import { requireService } from "./serviceToken.js";
+import { GateResultSchema, type GateService } from "../modules/releases/gate.js";
+import { requireGate, requireService } from "./serviceToken.js";
 
 const MAX_TURN_AUDIO_BYTES = 8 * 1024 * 1024; // about 4 minutes of 16 kHz Opus, past the longest answer
 
@@ -17,9 +18,30 @@ const MAX_TURN_AUDIO_BYTES = 8 * 1024 * 1024; // about 4 minutes of 16 kHz Opus,
  * The voice agent's API (LLD agent endpoints). Signed service token only, never a learner JWT; deploy
  * behind private ingress or an allow-listed agent egress IP.
  */
-export function internalRouter(sessions: SessionsService, secret: string | undefined): Router {
+export function internalRouter(
+  sessions: SessionsService,
+  secret: string | undefined,
+  gate?: GateService,
+): Router {
   const r = express.Router();
   const guard = requireService(secret);
+  if (gate) {
+    // The offline gate runner (apps/agent `npm run gate`, and the eval CLI for calibration releases).
+    const gated = requireGate(secret);
+    r.post(
+      "/gate/claim",
+      gated,
+      route(async (_req, res) => void res.json(await gate.claim())),
+    );
+    r.post(
+      "/gate/:id/result",
+      gated,
+      route(async (req, res) => {
+        const id = z.uuid().parse(param(req, "id"));
+        res.json(await gate.record(id, GateResultSchema.parse(req.body)));
+      }),
+    );
+  }
   const epoch = (req: express.Request) => req.service!.epoch;
 
   r.get(

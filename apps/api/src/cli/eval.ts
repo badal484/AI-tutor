@@ -6,6 +6,8 @@
  *   npm run eval -- --baseline reports/x.json  add the offline-gate comparison against a stable run
  *   npm run eval -- --split locked --publish   write the within-half agreement used by the public gate
  *                                              (refused unless the split is locked and the gate passed)
+ *   npm run eval -- --split locked --baseline reports/x.json --gate-release <id> [--api http://host:8080]
+ *                                              post this comparison as a calibration release's offline gate
  * Writes reports/eval-<time>.json and .md under DATA_DIR. Exit code 0 if the gate passed, 3 if not.
  */
 import { readFile } from "node:fs/promises";
@@ -18,6 +20,7 @@ import { evaluate, type EvalReport, type Split } from "../modules/evals/harness.
 import { publishRefusal } from "../modules/evals/publish.js";
 import { renderMarkdown } from "../modules/evals/report.js";
 import { writeFile, mkdir } from "node:fs/promises";
+import { GATE_SID, signServiceToken } from "../http/serviceToken.js";
 import { boot, fail } from "./common.js";
 
 const { values } = parseArgs({
@@ -27,6 +30,8 @@ const { values } = parseArgs({
     baseline: { type: "string" },
     list: { type: "boolean", default: false },
     publish: { type: "boolean", default: false },
+    "gate-release": { type: "string" },
+    api: { type: "string" },
   },
 });
 
@@ -70,6 +75,30 @@ if (values.publish) {
     generatedAt: report.generatedAt,
     agreement: report.publishedAgreement,
   });
+}
+
+if (values["gate-release"]) {
+  if (report.split !== "locked" || !baseline) fail("--gate-release needs --split locked and --baseline");
+  if (!env.INTERNAL_SERVICE_SECRET) fail("--gate-release needs INTERNAL_SERVICE_SECRET");
+  const api = (values.api ?? `http://localhost:${env.PORT}`).replace(/\/$/, "");
+  const res = await fetch(`${api}/internal/gate/${encodeURIComponent(values["gate-release"])}/result`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${signServiceToken(env.INTERNAL_SERVICE_SECRET, { sid: GATE_SID, epoch: null })}`,
+    },
+    body: JSON.stringify({
+      suite: "scoring",
+      runner: "eval-cli",
+      engine,
+      split: "locked",
+      within_half: { base: baseline.overall.withinHalf ?? 0, candidate: report.overall.withinHalf ?? 0 },
+      harness: report.gate,
+    }),
+  });
+  const body = (await res.json()) as { status?: string; error?: { message?: string } };
+  if (!res.ok) fail(`the API refused the gate result: ${res.status} ${body.error?.message ?? ""}`);
+  console.log(`gate result recorded: the release is now ${body.status}`);
 }
 
 console.log(renderMarkdown(report).split("\n## By accent group")[0]);

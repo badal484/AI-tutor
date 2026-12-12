@@ -202,6 +202,44 @@ describe("graders and admins", () => {
     expect(s.last("POST", "/admin/grading/i1")!.body).toEqual({ fc: 6.5, lr: 6, gra: 5.5, p: 7 });
   });
 
+  it("shows a gate that is running and the checks a release failed", async () => {
+    const base = {
+      kind: "prompt",
+      target: "prompt:everyday_chat",
+      from_version: "1",
+      rationale: "Warmer replies",
+      canary_pct: 10,
+      approved_by: null,
+      approved_at: null,
+      created_at: "2030-01-01T00:00:00Z",
+    };
+    const s = new FakeServer().on("GET /admin/me", { body: staff("admin") }).on("GET /admin/releases", {
+      body: {
+        releases: [
+          { ...base, id: "r1", to_version: "2", status: "gating", gate_results: null },
+          {
+            ...base,
+            id: "r2",
+            to_version: "3",
+            status: "rejected",
+            gate_results: {
+              passed: false,
+              checks: [
+                { name: "evaluator_pass_rate", passed: false, detail: "84.0% vs stable 90.0%" },
+                { name: "safety", passed: true, detail: "0 unsafe candidate replies" },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    renderConsole("/admin/releases", s);
+    expect(await screen.findByText("Eval gate running")).toBeTruthy();
+    expect(screen.getByText("evaluator pass rate: 84.0% vs stable 90.0%")).toBeTruthy();
+    expect(screen.queryByText(/unsafe candidate/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve and start" })).toBeNull();
+  });
+
   it("asks for a fresh code before approving a release, then approves it", async () => {
     let fresh = false;
     const release = {
