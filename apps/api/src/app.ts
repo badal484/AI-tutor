@@ -4,6 +4,9 @@ import multer from "multer";
 import { pinoHttp } from "pino-http";
 import { ZodError } from "zod";
 import type { Container } from "./container.js";
+import type { Core } from "./core.js";
+import { internalRouter } from "./http/internal.js";
+import { v1Router } from "./http/v1.js";
 import { makeAuth } from "./http/auth.js";
 import { ApiError } from "./lib/errors.js";
 import { logger } from "./lib/logger.js";
@@ -17,7 +20,7 @@ const route =
     fn(req, res).catch(next);
   };
 
-export function createApp(c: Container): express.Express {
+export function createApp(c: Container, core?: Core): express.Express {
   const app = express();
   const auth = makeAuth(c.env);
   const upload = multer({
@@ -46,7 +49,7 @@ export function createApp(c: Container): express.Express {
         "access-control-allow-headers",
         "authorization, content-type, idempotency-key, x-grader-token, x-recorder-token",
       );
-      res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
+      res.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
     }
     if (req.method === "OPTIONS") {
       res.status(204).end();
@@ -54,7 +57,10 @@ export function createApp(c: Container): express.Express {
     }
     next();
   });
-  app.use(express.json({ limit: "100kb" }));
+  // The agent's turn writes carry word timings, so /internal takes larger JSON bodies.
+  const smallJson = express.json({ limit: "100kb" });
+  const agentJson = express.json({ limit: "1mb" });
+  app.use((req, res, next) => (req.path.startsWith("/internal/") ? agentJson : smallJson)(req, res, next));
 
   app.get("/healthz", (_req, res) => {
     res.json({ ok: true });
@@ -152,6 +158,31 @@ export function createApp(c: Container): express.Express {
     }),
   );
 
+  if (core) {
+    // LiveKit signs the raw body, so this route reads it as text before any JSON parsing.
+    app.post(
+      "/webhooks/livekit",
+      express.text({ type: "*/*", limit: "64kb" }),
+      route(async (req, res) => {
+        const ev = await core.livekit.receiveWebhook(String(req.body ?? ""), req.header("authorization"));
+        res.json(await core.sessions.onLiveKitEvent(ev.event, ev.room));
+      }),
+    );
+    app.use("/internal", internalRouter(core.sessions, c.env.INTERNAL_SERVICE_SECRET));
+    app.use(
+      "/v1",
+      v1Router({
+        db: core.db,
+        auth: core.auth,
+        users: core.users,
+        sessions: core.sessions,
+        reports: core.reports,
+        planner: core.planner,
+        storage: c.storage,
+      }),
+    );
+  }
+
   app.use((_req, _res, next) => next(new ApiError(404, "not_found", "No such route")));
 
   // One error envelope for every failure (LLD API conventions).
@@ -167,6 +198,8 @@ export function createApp(c: Container): express.Express {
       );
     } else if (err instanceof multer.MulterError) {
       e = new ApiError(err.code === "LIMIT_FILE_SIZE" ? 413 : 400, "upload_rejected", err.message);
+    } else if ((err as { type?: string }).type === "entity.too.large") {
+      e = new ApiError(413, "payload_too_large", "Request body is too large");
     } else if ((err as { type?: string }).type === "entity.parse.failed") {
       e = new ApiError(400, "invalid_json", "Request body is not valid JSON");
     } else {

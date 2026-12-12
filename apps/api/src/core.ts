@@ -1,0 +1,182 @@
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import type { Env } from "./config/env.js";
+import type { Container } from "./container.js";
+import { buildPipeline } from "./container.js";
+import type { Db } from "./db/db.js";
+import { migrate, MIGRATIONS_DIR, openDb } from "./db/migrate.js";
+import { makeUserAuth } from "./http/userAuth.js";
+import { logger } from "./lib/logger.js";
+import type { PublishedAgreement } from "./modules/assessment/aggregate.js";
+import { engineVersions, type PipelineDeps } from "./modules/assessment/pipeline.js";
+import { ConfigRegistry } from "./modules/config/registry.js";
+import { FormatPlanner, type LessonPlanner } from "./modules/content/planner.js";
+import { seedContent } from "./modules/content/repo.js";
+import { LogNotifier, ResendNotifier, type Notifier } from "./modules/notifications/notifier.js";
+import { ReportsService } from "./modules/reports/service.js";
+import { ProfileCards, type LearnerCards } from "./modules/sessions/card.js";
+import {
+  DisabledLiveKit,
+  FakeLiveKit,
+  LiveKitCloud,
+  type LiveKitGateway,
+} from "./modules/sessions/livekit.js";
+import { SessionsService } from "./modules/sessions/service.js";
+import { UsageService } from "./modules/usage/service.js";
+import { UsersService } from "./modules/users/service.js";
+import { OutboxDispatcher } from "./platform/dispatcher.js";
+import { InlineQueue, type JobInput, type JobQueue, type WorkflowDef } from "./platform/jobs.js";
+import {
+  noMemory,
+  noPayments,
+  type LearnerMemoryHook,
+  type PaymentsHook,
+  type WorkflowDeps,
+} from "./workflows/deps.js";
+import { buildWorkflows, EVENT_ROUTES } from "./workflows/index.js";
+
+/** Everything the product API needs beyond the pilot: database, services, jobs and the outbox. */
+export interface Core {
+  db: Db;
+  auth: ReturnType<typeof makeUserAuth>;
+  usage: UsageService;
+  users: UsersService;
+  config: ConfigRegistry;
+  planner: LessonPlanner;
+  sessions: SessionsService;
+  reports: ReportsService;
+  livekit: LiveKitGateway;
+  notifier: Notifier;
+  workflows: WorkflowDef<JobInput>[];
+  workflowDeps: WorkflowDeps;
+  queue: JobQueue;
+  dispatcher: OutboxDispatcher;
+  close(): Promise<void>;
+}
+
+export interface CoreOverrides {
+  db?: Db;
+  livekit?: LiveKitGateway;
+  notifier?: Notifier;
+  pipeline?: () => Promise<Omit<PipelineDeps, "steps">>;
+  planner?: LessonPlanner;
+  cards?: LearnerCards;
+  memory?: LearnerMemoryHook;
+  payments?: PaymentsHook;
+  queue?: (db: Db, defs: WorkflowDef<JobInput>[]) => JobQueue;
+  now?: () => Date;
+}
+
+async function loadPublished(dir: string): Promise<PublishedAgreement> {
+  try {
+    const raw = JSON.parse(await readFile(join(resolve(dir), "published_agreement.json"), "utf8")) as {
+      agreement?: PublishedAgreement;
+    };
+    return raw.agreement ?? {};
+  } catch {
+    return {}; // nothing published yet: every report shows a range, not a band
+  }
+}
+
+export function buildLiveKit(env: Env): LiveKitGateway {
+  if (env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET) {
+    return new LiveKitCloud(env.LIVEKIT_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+  }
+  if (env.NODE_ENV === "production") {
+    logger.warn("LIVEKIT_* not set: live sessions are refused until it is");
+    return new DisabledLiveKit();
+  }
+  return new FakeLiveKit();
+}
+
+export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): Promise<Core> {
+  const now = o.now ?? (() => new Date());
+  const db = o.db ?? (await openDb(env.DATABASE_URL, env.DATABASE_POOL_MAX));
+  if (env.RUN_MIGRATIONS) {
+    await migrate(db, MIGRATIONS_DIR);
+    await seedContent(db);
+  }
+  const usage = new UsageService(now);
+  const users = new UsersService(db, usage, now);
+  const config = new ConfigRegistry(db, 60_000);
+  const planner = o.planner ?? new FormatPlanner();
+  const cards = o.cards ?? new ProfileCards();
+  const livekit = o.livekit ?? buildLiveKit(env);
+  const notifier =
+    o.notifier ??
+    (env.RESEND_API_KEY ? new ResendNotifier(env.RESEND_API_KEY, env.EMAIL_FROM) : new LogNotifier());
+
+  let pipelineCache: Promise<Omit<PipelineDeps, "steps">> | null = null;
+  const pipeline =
+    o.pipeline ??
+    (() =>
+      (pipelineCache ??= buildPipeline(env, c.store)
+        .then(({ steps: _steps, ...rest }) => rest)
+        .catch((err: unknown) => {
+          pipelineCache = null;
+          throw err;
+        })));
+  let engine: string | null = null;
+  pipeline()
+    .then((p) => (engine = engineVersions(p).engineVersion))
+    .catch((err: unknown) =>
+      logger.warn({ err }, "scoring pipeline not ready; sessions start without an engine version"),
+    );
+
+  const sessions = new SessionsService({
+    db,
+    usage,
+    users,
+    config,
+    planner,
+    cards,
+    livekit,
+    storage: c.storage,
+    serviceSecret: env.INTERNAL_SERVICE_SECRET,
+    agentName: env.LIVEKIT_AGENT_NAME,
+    engineVersion: () => engine,
+    now,
+  });
+  const reports = new ReportsService(db, now);
+  const workflowDeps: WorkflowDeps = {
+    db,
+    storage: c.storage,
+    pipeline,
+    ffmpegPath: env.FFMPEG_PATH,
+    planner,
+    memory: o.memory ?? noMemory,
+    payments: o.payments ?? noPayments,
+    notifier,
+    published: () => loadPublished(env.CALIBRATION_DIR),
+    appUrl: env.APP_URL,
+    now,
+  };
+  const workflows = buildWorkflows(workflowDeps);
+  const queue = o.queue ? o.queue(db, workflows) : new InlineQueue(db, workflows, { now });
+  const dispatcher = new OutboxDispatcher(db, queue, EVENT_ROUTES, now);
+  const auth = makeUserAuth(
+    {
+      supabaseUrl: env.SUPABASE_URL,
+      jwtSecret: env.SUPABASE_JWT_SECRET,
+      audience: env.SUPABASE_JWT_AUDIENCE,
+    },
+    (id) => users.role(id),
+  );
+  return {
+    db,
+    auth,
+    usage,
+    users,
+    config,
+    planner,
+    sessions,
+    reports,
+    livekit,
+    notifier,
+    workflows,
+    workflowDeps,
+    queue,
+    dispatcher,
+    close: () => db.close(),
+  };
+}
