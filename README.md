@@ -532,10 +532,13 @@ Errors share one shape: `{"error": {"code", "message", "retryable", "request_id"
 ## Backups
 
 - **Database:** turn on point-in-time recovery in Supabase (a paid add-on; it keeps 7 days). On top of
-  it, run `ops/backup/backup-db.sh` weekly from a machine you control, with `DATABASE_URL` and an
-  encrypted `BACKUP_DIR`. It keeps the newest 4 weekly dumps (`KEEP`), so a deleted account leaves the
-  backups within a month; say so in the privacy policy. Restore with
-  `pg_restore --no-owner --dbname "$DATABASE_URL" ai-tutor-<date>.dump` into an empty database.
+  it, run `ops/backup/backup-db.sh` weekly from a machine you control, with `BACKUP_DATABASE_URL` and
+  an encrypted `BACKUP_DIR`. `BACKUP_DATABASE_URL` is the direct connection string from Supabase's
+  Connect panel (or the session pooler on port 5432), because `pg_dump` and `pg_restore` need one
+  session and the transaction pooler on port 6543 won't do; the script refuses port 6543. It keeps
+  the newest 4 weekly dumps (`KEEP`), so a deleted account leaves the backups within a month; say so
+  in the privacy policy. Restore with
+  `pg_restore --no-owner --dbname "$BACKUP_DATABASE_URL" ai-tutor-<date>.dump` into an empty database.
 - **Audio and exports:** turn on versioning or a lifecycle rule in the storage account (ImageKit or
   R2) so a mistaken delete can be undone for a few days. Graded sets are not copied elsewhere: a
   second copy would also have to be deleted when a learner withdraws consent or deletes the account.
