@@ -207,4 +207,12 @@ export const en = {
     deleteConfirm: "Type DELETE to confirm. This removes your account and recordings.",
     deleteRequested: "Your account is being deleted.",
   },
+  mobile: {
+    notConfigured: "Sign-in isn't set up in this build yet. Set SUPABASE_URL and SUPABASE_ANON_KEY.",
+    playUnavailable: "This recording can be played in the web app.",
+    shareExport: "Share my data file",
+    micBlocked: "Microphone access is off for this app. Turn it on in Settings, then start again.",
+    openSettings: "Open settings",
+    memoryLink: "See what I remember",
+  },
 } as const;

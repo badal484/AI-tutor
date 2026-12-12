@@ -49,7 +49,11 @@ apps/
   web/      React (Vite) learner app, plus the pilot's record and grading pages under /pilot
     src/learner/              sign-in, age check and consents, onboarding, home, practice, the
                               live lesson (LiveKit), reports, history, progress, memory, account
-  mobile/   reserved for the React Native CLI learner app (not started)
+  mobile/   React Native CLI learner app for Android and iOS (not Expo); same screens as the web
+            app, LiveKit on native WebRTC. Keeps its own node_modules and lockfile
+packages/
+  core/     shared by web and mobile: the learner API client, response types, interface strings,
+            lesson helpers (captions, timers, gates) and the test doubles both apps' tests use
 ```
 
 ## Quick start (no keys needed)
@@ -157,11 +161,19 @@ npm run dev:web                                # app on http://localhost:5173
 Learners sign in with Google or a code emailed by Supabase. The first visit asks for their birth
 year (only "18 or over" is kept), shows the AI notice and takes the terms and recording choices,
 then asks about their goals. A live lesson needs the API's LiveKit keys and a running agent. The
-interface strings live in `src/learner/strings.en.ts`, so other languages can be added later.
+interface strings live in `packages/core/src/strings.en.ts`, shared with the phone app, so other
+languages can be added later.
 
 The app uses browser routes (`/practice`, `/sessions/:id`), so the host must serve `index.html`
 for any path it doesn't have a file for (on Netlify, Vercel or Cloudflare Pages that's a single
 rewrite rule). Set the API's `CORS_ORIGIN` to the app's address.
+
+## The learner phone app
+
+The Android and iOS app lives in `apps/mobile` and is built with the React Native CLI. It has the
+same screens as the web app and talks to the same API. See [apps/mobile/README.md](apps/mobile/README.md)
+for running it on an emulator or a phone. Its settings are `API_URL`, `SUPABASE_URL` and
+`SUPABASE_ANON_KEY`, read from the shell when Metro bundles the app.
 
 ## Running the pilot
 

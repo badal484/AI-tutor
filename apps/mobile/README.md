@@ -1,10 +1,76 @@
-# Mobile app (planned)
+# Learner phone app (React Native CLI)
 
-Reserved for the learner app, built with the **React Native CLI** (not Expo), as decided for this
-project. It is not part of the scoring module and nothing here is built yet.
+The Android and iOS app for learners, built with the **React Native CLI** (not Expo). It has the
+same screens as the web app and talks to the same API:
 
-When it starts:
+- sign-in with an emailed code or Google (Supabase Auth; the session is kept on the phone)
+- the age check, the AI notice and consents, then onboarding
+- home, practice, the live lesson with the tutor (LiveKit on native WebRTC), reports, history,
+  progress, what the tutor remembers, and the account screen (consents, data export, deletion)
 
-- `npx @react-native-community/cli init` inside this folder, TypeScript template.
-- It talks to the same API as `apps/web`; shared request types can move to a `packages/` workspace.
-- Recording on device: 16 kHz mono where the platform allows; the API converts anything else with ffmpeg.
+The API client, response types, interface strings and lesson helpers come from
+`packages/core`, shared with the web app.
+
+## Why it has its own node_modules
+
+React Native pins its own React version, which can differ from the web app's. So this folder is
+not one of the repo's npm workspaces: it has its own `package-lock.json`, and Metro resolves every
+library from `apps/mobile/node_modules`. `@ai-tutor/core` is linked in with a `file:` dependency,
+and Metro watches `packages/core` so changes there reload the app.
+
+## Run it
+
+Needs Node 22, plus Android Studio (Android SDK and an emulator) for Android, or Xcode and
+CocoaPods on a Mac for iOS. See the React Native "Set up your environment" guide.
+
+```bash
+cd apps/mobile
+npm install
+cp .env.example .env          # optional: API_URL, SUPABASE_URL, SUPABASE_ANON_KEY
+set -a; source .env; set +a   # the values are read from the shell when Metro bundles
+npm run start:fresh           # Metro; keep it running
+
+npm run android               # in a second terminal, with an emulator or phone connected
+# or, on a Mac:
+cd ios && bundle install && bundle exec pod install && cd ..
+npm run ios
+```
+
+With `API_URL` empty, the app uses the API on your computer: `http://10.0.2.2:8080` on the
+Android emulator and `http://localhost:8080` on the iOS simulator. A real phone needs your
+computer's LAN address, for example `API_URL=http://192.168.1.20:8080`. After changing a setting,
+restart Metro with `npm run start:fresh`, because Metro caches the bundled values.
+
+## Settings to make in other places
+
+- **Supabase Auth**: add `aitutor://auth-callback` to the project's redirect URLs, so Google
+  sign-in can return to the app.
+- **App ids**: the Android `applicationId` and the iOS bundle id are both `com.aitutor` for now.
+  Change them to your own reverse-domain id (for example `com.yourcompany.tutor`) before the first
+  store upload, because a store listing can't change its id later. Android: `namespace` and
+  `applicationId` in `android/app/build.gradle` and the Kotlin package folder. iOS: the target's
+  bundle identifier in Xcode.
+- **Signing**: a release build needs your own Android upload key (`android/app/build.gradle`,
+  `signingConfigs`) and an Apple team selected in Xcode. Neither is in the repo.
+
+## Tests
+
+```bash
+npm run typecheck
+npm test
+```
+
+The tests render the whole app with a fake API, fake sign-in and a fake live lesson, so they need
+no keys, no phone and no network. CI also compiles the Android debug app on every pull request.
+
+## What the phone does differently from the web app
+
+- **Live lesson**: the app asks for the microphone first (Android) or when it turns on (iOS), and
+  uses the phone's call audio session. If the microphone is refused, it offers to open Settings.
+- **Recordings**: when the API returns a signed link, the recording opens in the phone's player.
+  When the API sends the audio bytes itself (local disk storage), the app says to play it in the
+  web app.
+- **Data export**: the file goes to the system share sheet, so the learner can save it to Files,
+  Drive or email.
+- **Age check block**: kept on the phone in AsyncStorage for 24 hours, like the web app's
+  browser flag.

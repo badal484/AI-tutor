@@ -95,7 +95,12 @@ export class LearnerCoreApi {
     return (await this.json<T>(path)).body;
   }
 
-  private async send<T>(method: string, path: string, body?: unknown, headers: HeadersInit = {}): Promise<T> {
+  private async send<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<T> {
     return (
       await this.json<T>(path, {
         method,
@@ -150,6 +155,12 @@ export class LearnerCoreApi {
     const res = await this.raw(`/v1/me/exports/${id}`);
     if (res.status === 202) return { ready: false };
     return { ready: true, blob: await res.blob() };
+  };
+  /** The export as text, for apps that hand it to the system share sheet instead of saving a file. */
+  exportText = async (id: string): Promise<{ ready: false } | { ready: true; text: string }> => {
+    const res = await this.raw(`/v1/me/exports/${id}`);
+    if (res.status === 202) return { ready: false };
+    return { ready: true, text: await res.text() };
   };
   deleteAccount = () => this.send("DELETE", "/v1/me", { confirm: "DELETE" });
 }
