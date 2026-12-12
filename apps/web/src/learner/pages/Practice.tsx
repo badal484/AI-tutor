@@ -121,7 +121,7 @@ export function Practice() {
             <Icon name="mic" size={18} />
             <span>{t("practice.micNote")}</span>
           </p>
-          <button type="button" className="lg block" disabled={busy} onClick={() => void start()}>
+          <button type="button" className="accent lg block" disabled={busy} onClick={() => void start()}>
             <Icon name="play" size={18} />
             {t("practice.start")}
           </button>

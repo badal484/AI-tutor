@@ -212,7 +212,7 @@ function Stat({ icon, tone, value, label }: { icon: IconName; tone: Tone; value:
 function HeroButton({ title, icon, onPress }: { title: string; icon: IconName; onPress: () => void }) {
   return (
     <View style={{ alignSelf: "stretch" }}>
-      <Button kind="ghost" large icon={icon} color={colors.primary} title={title} onPress={onPress} />
+      <Button kind="accent" large icon={icon} title={title} onPress={onPress} />
     </View>
   );
 }

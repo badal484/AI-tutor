@@ -209,7 +209,7 @@ function Orb({ speaking, muted }: { speaking: boolean; muted: boolean }) {
       importantForAccessibility="no-hide-descendants"
       style={[stage.ring, { width: 200, height: 200, opacity: speaking ? 1 : 0.6 }]}
     >
-      <View style={[stage.ring, { width: 150, height: 150, backgroundColor: "rgba(61,90,254,0.22)" }]}>
+      <View style={[stage.ring, { width: 150, height: 150, backgroundColor: "rgba(232,85,43,0.22)" }]}>
         <View
           style={{
             width: 104,
@@ -265,7 +265,7 @@ const stage = {
   },
   ring: {
     borderRadius: 999,
-    backgroundColor: "rgba(61,90,254,0.12)",
+    backgroundColor: "rgba(232,85,43,0.12)",
     alignItems: "center" as const,
     justifyContent: "center" as const,
   },

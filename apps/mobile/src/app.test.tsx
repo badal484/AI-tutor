@@ -73,15 +73,13 @@ const signedInServer = () =>
     .on("GET /v1/lessons/next", { body: preview });
 
 describe("sign-in", () => {
-  it("emails a code and signs in with it", async () => {
+  it("signs in with Google, the only way in", async () => {
     const auth = new FakeAuth(null);
     await renderApp({ server: signedInServer(), auth });
-    await fireEvent.changeText(await screen.findByLabelText("Email"), "asha@example.com");
-    await fireEvent.press(screen.getByRole("button", { name: "Email me a code" }));
-    await screen.findByText("We sent a 6-digit code to asha@example.com.");
-    expect(auth.sentTo).toEqual(["asha@example.com"]);
-    await fireEvent.changeText(screen.getByLabelText("Code"), "123456");
-    await fireEvent.press(screen.getByRole("button", { name: "Sign in" }));
+    const google = await screen.findByRole("button", { name: "Continue with Google" });
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    await fireEvent.press(google);
+    expect(auth.googleStarts).toBe(1);
     expect(await screen.findByText("Hello, Asha")).toBeOnTheScreen();
   });
 
@@ -459,6 +457,6 @@ describe("memory and account", () => {
     await fireEvent.changeText(screen.getByLabelText(/Type DELETE/), "DELETE");
     await fireEvent.press(screen.getByRole("button", { name: "Delete my account" }));
     await waitFor(() => expect(server.last("DELETE", "/v1/me")?.body).toEqual({ confirm: "DELETE" }));
-    expect(await screen.findByText("Email me a code")).toBeOnTheScreen();
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeOnTheScreen();
   });
 });

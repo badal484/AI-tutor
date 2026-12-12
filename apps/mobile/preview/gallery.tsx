@@ -187,7 +187,7 @@ function Phone({ frame }: { frame: Frame }) {
 }
 
 function StatusBar({ dark }: { dark: boolean }) {
-  const c = dark ? "#ffffff" : "#0f1222";
+  const c = dark ? "#ffffff" : "#17181c";
   return (
     <div style={{ ...css.status, color: c }} aria-hidden="true">
       <span>9:41</span>
@@ -240,10 +240,10 @@ const css: Record<string, CSSProperties> = {
     fontWeight: 700,
     letterSpacing: 1.2,
     textTransform: "uppercase",
-    color: "#3d5afe",
+    color: "#e8552b",
   },
   h1: { fontSize: 40, letterSpacing: -1.2, margin: "8px 0 12px" },
-  lead: { fontSize: 17, lineHeight: 1.6, color: "#3a405a", margin: 0 },
+  lead: { fontSize: 17, lineHeight: 1.6, color: "#3b3d45", margin: 0 },
   h2: { fontSize: 22, letterSpacing: -0.4, margin: "0 0 20px" },
   grid: { display: "flex", flexWrap: "wrap", gap: 36 },
   figure: { margin: 0, display: "flex", flexDirection: "column", gap: 14, width: W + 24 },
@@ -262,7 +262,7 @@ const css: Record<string, CSSProperties> = {
     height: H,
     borderRadius: 50,
     overflow: "hidden",
-    background: "#f4f5fa",
+    background: "#f7f5f0",
     display: "flex",
     transform: "translateZ(0)",
   },

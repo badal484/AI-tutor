@@ -30,16 +30,6 @@ export class SupabaseAuth implements AuthClient {
     return () => data.subscription.unsubscribe();
   }
 
-  async sendCode(email: string): Promise<void> {
-    const { error } = await this.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-    if (error) throw new Error(error.message);
-  }
-
-  async verifyCode(email: string, code: string): Promise<void> {
-    const { error } = await this.sb.auth.verifyOtp({ email, token: code, type: "email" });
-    if (error) throw new Error(error.message);
-  }
-
   async google(): Promise<void> {
     const { error } = await this.sb.auth.signInWithOAuth({
       provider: "google",

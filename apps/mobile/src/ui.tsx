@@ -11,12 +11,14 @@ import {
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -28,38 +30,49 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-nativ
 
 export type { IconName };
 
-/** The same palette as the web app (apps/web/src/styles.css), so both apps read as one product. */
+/**
+ * The same palette as the web app (apps/web/src/styles.css): warm paper, ink and one tangerine accent,
+ * so both apps read as one product.
+ */
 export const colors = {
-  bg: "#f4f5fa",
+  bg: "#f7f5f0",
   card: "#ffffff",
-  surface2: "#f7f8fc",
-  text: "#0f1222",
-  ink2: "#3a405a",
-  muted: "#68708c",
-  border: "#e5e7f0",
-  primary: "#3d5afe",
-  primary2: "#5b3dfe",
-  primarySoft: "#eceffe",
+  surface2: "#f1ede5",
+  text: "#17181c",
+  ink2: "#3b3d45",
+  muted: "#6d6f78",
+  border: "#e7e2d8",
+  borderStrong: "#cfc8ba",
+  primary: "#e8552b",
+  primary2: "#c9441d",
+  primarySoft: "#fdece4",
   primaryText: "#ffffff",
-  accent: "#ff6b4a",
-  accentSoft: "#fff0eb",
-  success: "#0e9f6e",
-  successSoft: "#e5f7ef",
-  warning: "#d97706",
-  warningSoft: "#fef4e2",
-  danger: "#e5484d",
-  dangerSoft: "#fdecec",
-  notice: "#fef4e2",
-  selected: "#eceffe",
-  stage: "#0b0e1d",
-  stage2: "#161b36",
-  stageInk: "#eef0fa",
-  stageMuted: "#9aa1c4",
-  fc: "#3d5afe",
-  lr: "#0ea5a4",
-  gra: "#f59e0b",
-  pron: "#ff6b4a",
+  accent: "#0e7c6b",
+  accentSoft: "#e2f2ee",
+  success: "#138a5a",
+  successSoft: "#e3f4ec",
+  warning: "#b7791f",
+  warningSoft: "#fbf1df",
+  danger: "#d23f3f",
+  dangerSoft: "#fbe9e8",
+  notice: "#fbf1df",
+  selected: "#fdece4",
+  stage: "#141519",
+  stage2: "#24211f",
+  stageInk: "#f3f1ec",
+  stageMuted: "#a29f98",
+  fc: "#e8552b",
+  lr: "#0e7c6b",
+  gra: "#d19a1a",
+  pron: "#8e4ec6",
 };
+
+/** Headlines use a serif, like the web app; each platform's own one, so nothing has to be bundled. */
+export const serif = Platform.select({
+  ios: "Georgia",
+  android: "serif",
+  default: "Georgia, 'Times New Roman', serif",
+});
 
 export type Tone = "brand" | "accent" | "success" | "warning" | "danger" | "muted";
 export const TONES: Record<Tone, { fg: string; bg: string }> = {
@@ -72,8 +85,8 @@ export const TONES: Record<Tone, { fg: string; bg: string }> = {
 };
 
 const shadow: ViewStyle = {
-  shadowColor: "#0f1222",
-  shadowOpacity: 0.07,
+  shadowColor: "#17181c",
+  shadowOpacity: 0.04,
   shadowRadius: 18,
   shadowOffset: { width: 0, height: 8 },
   elevation: 2,
@@ -96,7 +109,7 @@ export const styles = StyleSheet.create({
     gap: 12,
     ...shadow,
   },
-  h1: { fontSize: 28, fontWeight: "800", color: colors.text, letterSpacing: -0.6 },
+  h1: { fontSize: 30, fontWeight: "600", fontFamily: serif, color: colors.text, letterSpacing: -0.4 },
   h2: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
   p: { fontSize: 16, color: colors.ink2, lineHeight: 23 },
   strong: { fontWeight: "700", color: colors.text },
@@ -130,32 +143,41 @@ export const styles = StyleSheet.create({
     color: colors.text,
   },
   button: {
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
+    minHeight: 50,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    paddingVertical: 12,
+    paddingHorizontal: 22,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 8,
   },
-  lg: { paddingVertical: 17, borderRadius: 18 },
-  primary: { backgroundColor: colors.primary, ...shadow, shadowColor: colors.primary, shadowOpacity: 0.3 },
-  secondary: { backgroundColor: colors.primarySoft },
+  lg: { minHeight: 58, paddingVertical: 16, paddingHorizontal: 28 },
+  // The one main action on a screen: ink, pill-shaped, no glow.
+  primary: { backgroundColor: colors.text },
+  // Starting to speak.
+  accent: { backgroundColor: colors.primary },
+  secondary: { backgroundColor: "transparent", borderColor: colors.borderStrong },
   danger: { backgroundColor: colors.danger },
-  ghost: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  ghost: { backgroundColor: "transparent" },
+  // Google's own button style, as its sign-in branding asks.
+  google: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#747775" },
   chip: {
-    backgroundColor: colors.surface2,
+    minHeight: 40,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     borderRadius: 999,
     alignSelf: "flex-start",
   },
   disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  btnText: { fontSize: 16, fontWeight: "700" },
-  band: { fontSize: 44, fontWeight: "800", color: colors.text, letterSpacing: -1 },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
+  btnText: { fontSize: 16, fontWeight: "700", letterSpacing: -0.1 },
+  band: { fontSize: 44, fontWeight: "600", fontFamily: serif, color: colors.text, letterSpacing: -0.5 },
   option: {
     borderWidth: 1.5,
     borderColor: colors.border,
@@ -194,13 +216,18 @@ export function Screen({
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // Small phones get a little less padding; tablets and wide windows keep a readable column.
+  const pad = width < 360 ? 14 : width >= 768 ? 32 : 20;
   return (
     <ScrollView
       style={{ backgroundColor: dark ? colors.stage : colors.bg }}
       contentContainerStyle={[
         styles.screen,
+        { paddingHorizontal: pad, width: "100%", maxWidth: 720, alignSelf: "center" },
         dark && { backgroundColor: colors.stage },
         top && { paddingTop: insets.top + 16 },
+        { paddingBottom: Math.max(36, insets.bottom + 24) },
         style,
       ]}
       keyboardShouldPersistTaps="handled"
@@ -297,6 +324,36 @@ export function Icon({
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** Google's four-colour "G", as its sign-in branding asks for on the button. */
+export function GoogleG({ size = 20 }: { size?: number }) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <Path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <Path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <Path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
       />
     </Svg>
   );
@@ -430,8 +487,8 @@ export function Tile({ icon, tone = "brand", size = 44 }: { icon: IconName; tone
 export function Gradient({
   children,
   style,
-  from = colors.primary,
-  to = colors.primary2,
+  from = colors.stage,
+  to = colors.stage2,
   id = "g",
 }: {
   children: ReactNode;
@@ -457,8 +514,8 @@ export function Gradient({
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill={`url(#${id})`} />
-        <Circle cx="92%" cy="6%" r="90" fill="#ffffff" opacity={0.08} />
-        <Circle cx="100%" cy="100%" r="70" fill="#ffffff" opacity={0.06} />
+        <Circle cx="100%" cy="100%" r="150" fill={colors.primary} opacity={0.22} />
+        <Circle cx="100%" cy="100%" r="90" fill={colors.primary} opacity={0.18} />
       </Svg>
       {children}
     </View>
@@ -491,7 +548,8 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   );
 }
 
-type ButtonKind = "primary" | "secondary" | "danger" | "link" | "ghost" | "chip" | "icon";
+type ButtonKind =
+  "primary" | "accent" | "secondary" | "danger" | "link" | "ghost" | "chip" | "icon" | "google";
 
 export function Button({
   title,
@@ -514,7 +572,7 @@ export function Button({
   color?: string;
 }) {
   if (kind === "link") {
-    const fg = color ?? colors.primary;
+    const fg = color ?? colors.primary2;
     return (
       <Pressable
         accessibilityRole="button"
@@ -546,12 +604,12 @@ export function Button({
         hitSlop={6}
         style={({ pressed }) => [
           {
-            width: 38,
-            height: 38,
-            borderRadius: 12,
+            width: 44,
+            height: 44,
+            borderRadius: 22,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: colors.surface2,
+            backgroundColor: colors.card,
             borderWidth: 1,
             borderColor: colors.border,
           },
@@ -563,11 +621,13 @@ export function Button({
       </Pressable>
     );
   const fg =
-    kind === "primary" || kind === "danger"
+    kind === "primary" || kind === "danger" || kind === "accent"
       ? colors.primaryText
-      : kind === "secondary"
-        ? colors.primary
-        : (color ?? colors.text);
+      : kind === "google"
+        ? "#1f1f1f"
+        : kind === "secondary"
+          ? colors.text
+          : (color ?? colors.text);
   return (
     <Pressable
       accessibilityRole="button"
@@ -582,7 +642,11 @@ export function Button({
         disabled && styles.disabled,
       ]}
     >
-      {icon && <Icon name={icon} size={kind === "chip" ? 15 : 18} color={fg} strokeWidth={2} />}
+      {kind === "google" ? (
+        <GoogleG size={20} />
+      ) : (
+        icon && <Icon name={icon} size={kind === "chip" ? 15 : 18} color={fg} strokeWidth={2} />
+      )}
       <Text style={[styles.btnText, kind === "chip" && { fontSize: 14 }, { color: fg }]}>{title}</Text>
       {iconRight && <Icon name={iconRight} size={18} color={fg} strokeWidth={2} />}
     </Pressable>

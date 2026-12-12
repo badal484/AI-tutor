@@ -162,7 +162,9 @@ npm run dev                                    # API on http://localhost:8080
 npm run dev:web                                # app on http://localhost:5173
 ```
 
-Learners sign in with Google or a code emailed by Supabase. The first visit asks for their birth
+Learners sign in with Google only: there is no password or emailed code. In Supabase, turn on
+Authentication > Providers > Google (with a Google Cloud OAuth client), turn off Email, and add the
+web app's address and the phone app's `aitutor://auth-callback` redirect to the allowed redirect URLs. The first visit asks for their birth
 year (only "18 or over" is kept), shows the AI notice and takes the terms and recording choices,
 then asks about their goals. A live lesson needs the API's LiveKit keys and a running agent. The
 interface strings live in `packages/core/src/strings.en.ts`, shared with the phone app, so other

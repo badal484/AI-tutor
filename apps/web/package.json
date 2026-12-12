@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@ai-tutor/core": "*",
+    "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "i18next": "^27.2.12",

@@ -3,7 +3,7 @@
 The Android and iOS app for learners, built with the **React Native CLI** (not Expo). It has the
 same screens as the web app and talks to the same API:
 
-- sign-in with an emailed code or Google (Supabase Auth; the session is kept on the phone)
+- sign-in with Google only (Supabase Auth; the session is kept on the phone)
 - the age check, the AI notice and consents, then onboarding
 - home, practice, the live lesson with the tutor (LiveKit on native WebRTC), reports, history,
   progress, what the tutor remembers, and the account screen (consents, data export, deletion)

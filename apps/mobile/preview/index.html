@@ -8,13 +8,26 @@
       html,
       body {
         margin: 0;
-        background: #eef0f7;
-        color: #0f1222;
+        background: #ece8df;
+        color: #17181c;
         font-family:
           -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
       }
       #root {
         min-height: 100vh;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 600;
+      }
+      /* Small screens: shrink the phone frames so a whole phone fits across. */
+      @media (max-width: 460px) {
+        main {
+          padding: 28px 12px 60px !important;
+        }
+        figure {
+          zoom: 0.84;
+        }
       }
     </style>
   </head>
