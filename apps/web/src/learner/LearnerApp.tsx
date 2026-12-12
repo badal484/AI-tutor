@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { I18nextProvider, useTranslation } from "react-i18next";
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router";
+import { AuthContext, useAuth, type AuthClient, type AuthUser } from "./auth.js";
+import { LearnerApi } from "./client.js";
+import { i18n } from "./i18n.js";
+import { LazyLiveKitTransport } from "./live.js";
+import { Account } from "./pages/Account.js";
+import { History } from "./pages/History.js";
+import { Home } from "./pages/Home.js";
+import { Live } from "./pages/Live.js";
+import { Memory } from "./pages/Memory.js";
+import { Onboarding } from "./pages/Onboarding.js";
+import { Practice } from "./pages/Practice.js";
+import { Progress } from "./pages/Progress.js";
+import { Report } from "./pages/Report.js";
+import { SignIn } from "./pages/SignIn.js";
+import { Welcome } from "./pages/Welcome.js";
+import { ErrorNote, Loading, MeContext, ServicesContext, useApi, useMe, type Services } from "./state.js";
+import type { Me } from "./types.js";
+
+/** The learner web app. `auth` and `services` are injectable so tests run without Supabase or LiveKit. */
+export function LearnerApp({ auth, services }: { auth: AuthClient; services?: Services }) {
+  const svc = useMemo<Services>(
+    () => services ?? { api: new LearnerApi(() => auth.token()), live: () => new LazyLiveKitTransport() },
+    [auth, services],
+  );
+  return (
+    <I18nextProvider i18n={i18n}>
+      <AuthContext.Provider value={auth}>
+        <ServicesContext.Provider value={svc}>
+          <SignedIn>
+            <Routes>
+              <Route element={<MeGate />}>
+                <Route path="welcome" element={<Welcome />} />
+                <Route path="onboarding" element={<Onboarding />} />
+                <Route path="live/:id" element={<Live />} />
+                <Route element={<Shell />}>
+                  <Route index element={<Home />} />
+                  <Route path="practice" element={<Practice />} />
+                  <Route path="sessions" element={<History />} />
+                  <Route path="sessions/:id" element={<Report />} />
+                  <Route path="progress" element={<Progress />} />
+                  <Route path="memory" element={<Memory />} />
+                  <Route path="account" element={<Account />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </SignedIn>
+        </ServicesContext.Provider>
+      </AuthContext.Provider>
+    </I18nextProvider>
+  );
+}
+
+function SignedIn({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void auth.user().then((u) => live && setUser(u));
+    const off = auth.onChange((u) => live && setUser(u));
+    return () => {
+      live = false;
+      off();
+    };
+  }, [auth]);
+  if (user === undefined) return <Loading />;
+  if (!user)
+    return (
+      <main className="learner">
+        <SignIn />
+      </main>
+    );
+  // Keyed on the user, so signing in as someone else starts from a clean slate.
+  return <div key={user.id}>{children}</div>;
+}
+
+/** Loads the learner; sends them to the age check and consents, then onboarding, before anything else. */
+function MeGate() {
+  const api = useApi();
+  const loc = useLocation();
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const refresh = useCallback(async () => setMe(await api.me()), [api]);
+  useEffect(() => {
+    refresh().catch((e: Error) => setError(e));
+  }, [refresh]);
+  if (error) return <ErrorNote error={error} retry={() => void refresh().catch(setError)} />;
+  if (!me) return <Loading />;
+  const path = loc.pathname;
+  const needsWelcome = !me.adult_confirmed || !me.consents.terms;
+  if (needsWelcome && path !== "/welcome") return <Navigate to="/welcome" replace />;
+  if (!needsWelcome && !me.profile.onboarding_done && path !== "/onboarding")
+    return <Navigate to="/onboarding" replace />;
+  return (
+    <MeContext.Provider value={{ me, refresh }}>
+      <main className="learner">
+        <Outlet />
+      </main>
+    </MeContext.Provider>
+  );
+}
+
+const NAV = [
+  ["/", "nav.home"],
+  ["/practice", "nav.practice"],
+  ["/sessions", "nav.history"],
+  ["/progress", "nav.progress"],
+  ["/memory", "nav.memory"],
+  ["/account", "nav.account"],
+] as const;
+
+function Shell() {
+  const { t } = useTranslation();
+  const auth = useAuth();
+  useMe();
+  return (
+    <>
+      <header className="topbar">
+        <strong>{t("app.name")}</strong>
+        <nav>
+          {NAV.map(([to, key]) => (
+            <NavLink key={to} to={to} end={to === "/"}>
+              {t(key)}
+            </NavLink>
+          ))}
+          <button type="button" className="link" onClick={() => void auth.signOut()}>
+            {t("nav.signOut")}
+          </button>
+        </nav>
+      </header>
+      <Outlet />
+    </>
+  );
+}

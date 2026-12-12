@@ -5,4 +5,6 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   server: { port: 5173 },
+  // The LiveKit client is loaded only when a lesson starts; it is about 570 kB on its own.
+  build: { chunkSizeWarningLimit: 700 },
 });

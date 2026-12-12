@@ -16,7 +16,7 @@ const tabFromHash = (): Tab => {
   return (TABS.find((t) => t.id === h)?.id ?? "record") as Tab;
 };
 
-export function App() {
+export function PilotApp() {
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [config, setConfig] = useState<PilotConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
