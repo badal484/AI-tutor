@@ -2,7 +2,7 @@ import { unconfiguredAuth, type Report, type StartedSession } from "@ai-tutor/co
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { App } from "./App";
 import { BLOCK_KEY } from "./screens/Welcome";
-import { FakeAuth, FakeDevice, FakeLive, FakeServer, me, renderApp, services } from "./testkit";
+import { FakeAuth, FakeDevice, FakeLive, FakePush, FakeServer, me, renderApp, services } from "./testkit";
 
 const home = (over = {}) => ({
   me: me(),
@@ -459,6 +459,107 @@ describe("memory and account", () => {
     await waitFor(() =>
       expect(server.last("PATCH", "/v1/me/profile")?.body).toMatchObject({ reminder_hour: null }),
     );
+  });
+
+  it("asks for notifications when a reminder is picked and sends the phone's token", async () => {
+    let current = me();
+    const server = new FakeServer()
+      .on("GET /v1/me", () => ({ body: current }))
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("POST /v1/me/push-tokens", { status: 204 })
+      .on("PATCH /v1/me/profile", (c) => {
+        current = { ...current, ...(c.body as object) };
+        return { body: current };
+      });
+    const push = new FakePush("ask", true);
+    await renderApp({ server, push });
+    await fireEvent.press(await screen.findByLabelText(/^Account, tab/));
+    await fireEvent.press(await screen.findByRole("radio", { name: "8 AM" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved");
+    expect(push.asked).toBe(1);
+    expect(server.last("POST", "/v1/me/push-tokens")?.body).toEqual({
+      token: "fcm-token-0001",
+      platform: "android",
+    });
+    // A new token from Firebase reaches the server too.
+    push.rotate("fcm-token-0002");
+    await waitFor(() =>
+      expect(server.last("POST", "/v1/me/push-tokens")?.body).toEqual({
+        token: "fcm-token-0002",
+        platform: "android",
+      }),
+    );
+  });
+
+  it("saves the reminder but says so when notifications are turned off", async () => {
+    let current = me();
+    const server = new FakeServer()
+      .on("GET /v1/me", () => ({ body: current }))
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("PATCH /v1/me/profile", (c) => {
+        current = { ...current, ...(c.body as object) };
+        return { body: current };
+      });
+    const device = new FakeDevice();
+    await renderApp({ server, device, push: new FakePush("ask", false) });
+    await fireEvent.press(await screen.findByLabelText(/^Account, tab/));
+    await fireEvent.press(await screen.findByRole("radio", { name: "8 AM" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved");
+    expect(server.last("PATCH", "/v1/me/profile")?.body).toMatchObject({ reminder_hour: 8 });
+    expect(server.last("POST", "/v1/me/push-tokens")).toBeUndefined();
+    expect(screen.getByText(/Notifications are turned off/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getAllByRole("button", { name: "Open settings" })[0]!);
+    expect(device.settingsOpened).toBe(1);
+  });
+
+  it("sends the token on launch when a reminder is set and notifications are allowed", async () => {
+    const server = new FakeServer()
+      .on("GET /v1/me", { body: { ...me(), reminder_hour: 19 } })
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("POST /v1/me/push-tokens", { status: 204 });
+    const push = new FakePush(true);
+    await renderApp({ server, push });
+    await waitFor(() =>
+      expect(server.last("POST", "/v1/me/push-tokens")?.body).toEqual({
+        token: "fcm-token-0001",
+        platform: "android",
+      }),
+    );
+    expect(push.asked).toBe(0);
+  });
+
+  it("unlinks the phone when the learner signs out, so reminders stop reaching it", async () => {
+    const server = new FakeServer()
+      .on("GET /v1/me", { body: { ...me(), reminder_hour: 19 } })
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("POST /v1/me/push-tokens", { status: 204 })
+      .on("DELETE /v1/me/push-tokens", { status: 204 });
+    const auth = new FakeAuth();
+    await renderApp({ server, auth, push: new FakePush(true) });
+    await fireEvent.press(await screen.findByLabelText(/^Account, tab/));
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(auth.current).toBeNull());
+    expect(server.last("DELETE", "/v1/me/push-tokens")?.body).toEqual({ token: "fcm-token-0001" });
+  });
+
+  it("unlinks the phone on launch when this account has no reminder", async () => {
+    // Someone else may have used this phone with reminders on; their reminders must not land here.
+    const server = new FakeServer()
+      .on("GET /v1/me", { body: { ...me(), reminder_hour: null } })
+      .on("GET /v1/home", { body: home() })
+      .on("GET /v1/lessons/next", { body: preview })
+      .on("DELETE /v1/me/push-tokens", { status: 204 });
+    await renderApp({ server, push: new FakePush(true) });
+    await waitFor(() =>
+      expect(server.last("DELETE", "/v1/me/push-tokens")?.body).toEqual({ token: "fcm-token-0001" }),
+    );
+    expect(server.last("POST", "/v1/me/push-tokens")).toBeUndefined();
   });
 
   it("shares the data export and deletes the account only after typing DELETE", async () => {

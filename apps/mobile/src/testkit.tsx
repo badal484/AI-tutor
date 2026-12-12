@@ -3,7 +3,7 @@ import { FakeAuth, FakeLive, type FakeServer } from "@ai-tutor/core/testing";
 import { render } from "@testing-library/react-native";
 import { App } from "./App";
 import type { PurchaseStore, StoreProduct, StorePurchase } from "./purchases";
-import type { Services } from "./state";
+import type { PushService, Services } from "./state";
 
 export { FakeAuth, FakeLive, FakeServer, me } from "@ai-tutor/core/testing";
 
@@ -13,6 +13,34 @@ export class FakeDevice {
   shared: { title: string; text: string }[] = [];
   settingsOpened = 0;
   flags = new Map<string, string>();
+}
+
+/** Pretend phone notifications: whether they're allowed, what asking answers, and the token. */
+export class FakePush implements PushService {
+  readonly platform = "android" as const;
+  asked = 0;
+  listeners: ((token: string) => void)[] = [];
+  constructor(
+    public allow: boolean | "ask" = "ask",
+    public answer = true,
+    public current: string | null = "fcm-token-0001",
+  ) {}
+  allowed = async () => this.allow === true;
+  ask = async () => {
+    this.asked++;
+    if (this.allow === "ask") this.allow = this.answer;
+    return this.allow === true;
+  };
+  token = async () => this.current;
+  onToken = (listener: (token: string) => void) => {
+    this.listeners.push(listener);
+    return () => void (this.listeners = this.listeners.filter((l) => l !== listener));
+  };
+  /** Firebase hands the phone a new token. */
+  rotate(token: string) {
+    this.current = token;
+    for (const l of this.listeners) l(token);
+  }
 }
 
 /** A pretend App Store: products with prices, a payment sheet that buys or is closed, and what it owns. */
@@ -53,6 +81,7 @@ export async function services(
     device?: FakeDevice;
     now?: () => number;
     purchases?: PurchaseStore;
+    push?: PushService;
   } = {},
 ): Promise<Services> {
   const auth = opts.auth ?? new FakeAuth();
@@ -77,6 +106,7 @@ export async function services(
     },
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.purchases ? { purchases: opts.purchases } : {}),
+    ...(opts.push ? { push: opts.push } : {}),
   };
 }
 
@@ -87,6 +117,7 @@ export async function renderApp(opts: {
   device?: FakeDevice;
   now?: () => number;
   purchases?: PurchaseStore;
+  push?: PushService;
 }) {
   const auth = opts.auth ?? new FakeAuth();
   const live = opts.live ?? new FakeLive();
@@ -97,6 +128,7 @@ export async function renderApp(opts: {
     device,
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.purchases ? { purchases: opts.purchases } : {}),
+    ...(opts.push ? { push: opts.push } : {}),
   });
   const r = await render(<App auth={auth} services={svc} />);
   return { ...r, auth, live, device, api: svc.api };

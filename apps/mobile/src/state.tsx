@@ -19,6 +19,33 @@ export interface Services {
   now?: () => number;
   /** The App Store or Google Play; absent where the phone can't sell plans (the preview, or no store). */
   purchases?: PurchaseStore;
+  /** Phone notifications through Firebase; absent where the build has no Firebase project. */
+  push?: PushService;
+}
+
+export interface PushService {
+  readonly platform: "ios" | "android";
+  /** Whether the phone already lets this app show notifications, without asking. */
+  allowed(): Promise<boolean>;
+  /** Shows the system question (only the first time on most phones); true when notifications are allowed. */
+  ask(): Promise<boolean>;
+  /** This phone's notification token, or null when none can be had. */
+  token(): Promise<string | null>;
+  /** Calls back when the token changes; returns a function that stops listening. */
+  onToken(listener: (token: string) => void): () => void;
+}
+
+/** Hands this phone's token to the server; quietly does nothing when there is none. */
+export async function registerPush(api: LearnerCoreApi, push: PushService): Promise<void> {
+  const token = await push.token();
+  if (token) await api.registerPushToken(token, push.platform);
+}
+
+/** Unlinks this phone from the account, so its reminders stop reaching the phone; quiet on failure. */
+export async function unregisterPush(api: LearnerCoreApi, push: PushService | undefined): Promise<void> {
+  if (!push) return;
+  const token = await push.token().catch(() => null);
+  if (token) await api.unregisterPushToken(token).catch(() => undefined);
 }
 
 export const ServicesContext = createContext<Services | null>(null);

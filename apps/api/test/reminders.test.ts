@@ -45,6 +45,36 @@ async function learner(t: TestCore, o: { tz?: string; hour?: number | null; devi
   return l;
 }
 
+describe("phone tokens", () => {
+  it("moves a token to whoever registers it and forgets it on sign-out", async () => {
+    tc = await makeCore();
+    const a = await learner(tc);
+    const b = await adultLearner(tc);
+    await request(tc.app)
+      .post("/v1/me/push-tokens")
+      .set(b.auth)
+      .send({ token: `tok-${a.id}`, platform: "android" })
+      .expect(204);
+    const row = await one<{ user_id: string }>(
+      tc.core.db,
+      "select user_id from push_tokens where token = $1",
+      [`tok-${a.id}`],
+    );
+    expect(row?.user_id).toBe(b.id);
+    await request(tc.app)
+      .delete("/v1/me/push-tokens")
+      .set(b.auth)
+      .send({ token: `tok-${a.id}` })
+      .expect(204);
+    const left = await tc.core.db.query("select 1 from push_tokens where token = $1", [`tok-${a.id}`]);
+    expect(left.rows).toHaveLength(0);
+    await request(tc.app)
+      .delete("/v1/me/push-tokens")
+      .send({ token: `tok-${a.id}` })
+      .expect(401);
+  });
+});
+
 describe("quiet hours", () => {
   it("covers a window across midnight and one inside a day", () => {
     expect([20, 21, 23, 0, 7, 8].map((h) => isQuiet(h, 21, 8))).toEqual([

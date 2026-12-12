@@ -59,6 +59,19 @@ restart Metro with `npm run start:fresh`, because Metro caches the bundled value
   store id shows "This plan isn't on sale in the app yet" on that phone. On iOS, add the In-App
   Purchase capability in Xcode. Purchases need a real store account: a sandbox tester on iOS, or a
   licence tester and a build uploaded to an internal testing track on Android.
+- **Phone notifications** (the daily practice reminder and the trial reminder): create a Firebase
+  project and add an Android app and an iOS app with the same ids as above. Download
+  `google-services.json` into `android/app/` and `GoogleService-Info.plist` into `ios/AiTutor/`
+  (add the plist to the AiTutor target in Xcode). In Firebase, under Project settings, Cloud
+  Messaging, upload your Apple Push Notifications key (an APNs key made in the Apple Developer
+  account). In Xcode, add the Push Notifications capability and Background Modes with "Remote
+  notifications". Then give the API the service account key, as the main README says under
+  "Reminders and notifications". Without these files the app builds and runs, with no
+  notifications. iOS pods are linked as dynamic frameworks because React Native Firebase needs it.
+
+  The phone asks whether the app may show notifications when the learner picks a reminder time in
+  Account, not at first launch. If they say no, Account says the reminder can't reach the phone and
+  offers the phone's settings.
 
 ## Tests
 
