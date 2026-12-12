@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { LearningSettings, MemoryView } from "../types.js";
+import { RETENTIONS, retentionKey, type LearningSettings, type MemoryView } from "@ai-tutor/core";
 import { formatDate, Show, useApi, useAsync } from "../state.js";
-
-const RETENTIONS = [0.8, 0.85, 0.9, 0.95] as const;
 
 export function Memory() {
   const { t } = useTranslation();
@@ -172,7 +170,7 @@ function MemoryBody({ view, reload }: { view: MemoryView; reload: () => void }) 
           >
             {RETENTIONS.map((r) => (
               <option key={r} value={r}>
-                {t(`memory.retentionLevels.r${Math.round(r * 100)}`)}
+                {t(retentionKey(r))}
               </option>
             ))}
           </select>

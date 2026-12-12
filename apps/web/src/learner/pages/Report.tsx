@@ -1,18 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
-import type { Criterion, DisputeReason, Report as ReportBody, ReportAnswer } from "../types.js";
+import {
+  CRITERIA,
+  DISPUTE_REASONS as REASONS,
+  REPORT_POLL_MS,
+  type DisputeReason,
+  type Report as ReportBody,
+  type ReportAnswer,
+} from "@ai-tutor/core";
 import { ErrorNote, formatBand, Loading, Show, useApi, useAsync } from "../state.js";
-
-const CRITERIA: Criterion[] = ["fc", "lr", "gra", "pron"];
-const REASONS: DisputeReason[] = [
-  "score_too_low",
-  "score_too_high",
-  "wrong_transcript",
-  "misheard_accent",
-  "other",
-];
-export const REPORT_POLL_MS = 3000;
 
 export function Report() {
   const { t } = useTranslation();

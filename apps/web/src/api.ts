@@ -1,3 +1,5 @@
+import { ApiFailure } from "@ai-tutor/core";
+
 /** Thin client for the pilot API. Tokens live in localStorage on the device that uses them. */
 export const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || "http://localhost:8080";
@@ -21,15 +23,7 @@ export interface BlindItem {
   createdAt: string;
 }
 
-export class ApiFailure extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { ApiFailure };
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, init);

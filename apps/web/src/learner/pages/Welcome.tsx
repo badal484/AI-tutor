@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { ApiFailure } from "../../api.js";
+import { AGE_BLOCK_MS as BLOCK_MS, ApiFailure } from "@ai-tutor/core";
 import { useApi, useMe } from "../state.js";
 
 /** A short-lived flag on this device only; nothing about a blocked sign-up is kept on the server. */
 export const BLOCK_KEY = "tutor.age_block_until";
-const BLOCK_MS = 24 * 3600_000;
 export const isBlocked = (now = Date.now()) => Number(localStorage.getItem(BLOCK_KEY) ?? 0) > now;
 
 /** Neutral age check, the AI notice and consents (HLD security and global readiness). */

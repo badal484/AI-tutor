@@ -27,3 +27,45 @@ jobs:
       - name: "Test (no provider keys: every provider is mocked)"
         run: npm test
       - run: npm run build
+
+  # The phone app keeps its own node_modules (React Native pins its own React), so it installs apart.
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: "Test (fake API, sign-in and live lesson: no keys or phone needed)"
+        run: npm test -- --ci
+
+  # Compiles the native Android app (LiveKit, WebRTC, navigation) so a broken native set-up shows here.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - run: npm ci
+        working-directory: apps/mobile
+      - name: Build the debug app (one CPU architecture, to keep it quick)
+        run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --stacktrace
+        working-directory: apps/mobile/android

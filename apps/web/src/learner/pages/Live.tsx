@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router";
 import type { LiveStatus, LiveTransport, TutorUi } from "../live.js";
-import type { StartedSession } from "../types.js";
+import {
+  addCaption,
+  isMicDenied,
+  PREP_STATES,
+  secondsLeft as timeLeft,
+  type Caption,
+  type StartedSession,
+} from "@ai-tutor/core";
 import { useApi, useServices } from "../state.js";
-
-interface Caption {
-  who: "tutor" | "you";
-  text: string;
-  final: boolean;
-}
-
-const PREP_STATES = new Set(["p2_prep", "short_prep"]);
 
 /** The live lesson: voice with the tutor, the cue card and timers it publishes, live captions. */
 export function Live() {
@@ -42,15 +41,11 @@ export function Live() {
       onTutorSpeaking: (s) => !closed && setSpeaking(s),
       onCaption: (c) =>
         !closed &&
-        setCaptions((list) => {
-          // Interim captions from the same speaker are replaced until the final one arrives.
-          const last = list[list.length - 1];
-          const next = last && last.who === c.who && !last.final ? [...list.slice(0, -1), c] : [...list, c];
-          return next.slice(-30);
-        }),
+        // Interim captions from the same speaker are replaced until the final one arrives.
+        setCaptions((list) => addCaption(list, c)),
     }).catch((e: Error) => {
       if (closed) return;
-      setError(/permission|notallowed/i.test(`${e.name} ${e.message}`) ? t("live.micDenied") : e.message);
+      setError(isMicDenied(e) ? t("live.micDenied") : e.message);
     });
     return () => {
       closed = true;
@@ -87,7 +82,7 @@ export function Live() {
     await transport.current?.setMuted(!muted);
     setMuted(!muted);
   };
-  const secondsLeft = ui?.timer_ends_at ? Math.max(0, Math.ceil((ui.timer_ends_at - now) / 1000)) : null;
+  const secondsLeft = timeLeft(ui, now);
 
   return (
     <div className="stack live">

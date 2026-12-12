@@ -4,3 +4,6 @@ package-lock.json
 data
 reports
 apps/api/prompts
+apps/mobile/android
+apps/mobile/ios
+apps/mobile/.bundle

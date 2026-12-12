@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import type { Goal } from "../types.js";
+import { DAILY_MINUTES, GOALS, TARGET_BANDS as BANDS, VARIETIES, type Goal } from "@ai-tutor/core";
 import { useApi, useMe } from "../state.js";
-
-const BANDS = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9];
 
 export function Onboarding() {
   const { t } = useTranslation();
@@ -56,7 +54,7 @@ export function Onboarding() {
         </label>
         <fieldset>
           <legend>{t("onboarding.goal")}</legend>
-          {(["ielts", "interview", "everyday"] as const).map((g) => (
+          {GOALS.map((g) => (
             <label key={g} className="check">
               <input type="radio" name="goal" checked={goal === g} onChange={() => setGoal(g)} />
               {t(`onboarding.goals.${g}`)}
@@ -89,7 +87,7 @@ export function Onboarding() {
         <label>
           {t("onboarding.variety")}
           <select value={variety} onChange={(e) => setVariety(e.target.value as typeof variety)}>
-            {(["international", "us", "uk"] as const).map((v) => (
+            {VARIETIES.map((v) => (
               <option key={v} value={v}>
                 {t(`onboarding.varieties.${v}`)}
               </option>
@@ -99,7 +97,7 @@ export function Onboarding() {
         <label>
           {t("onboarding.dailyMinutes")}
           <select value={daily} onChange={(e) => setDaily(e.target.value)}>
-            {[5, 10, 15, 20, 30].map((m) => (
+            {DAILY_MINUTES.map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>

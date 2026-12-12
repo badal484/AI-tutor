@@ -1,46 +1,13 @@
-/** What the tutor agent publishes as its `tutor.ui` participant attribute. */
-export interface TutorUi {
-  state: string;
-  part: 1 | 2 | 3 | null;
-  cue: { text: string; points: string[] } | null;
-  timer: { name: string; ms: number } | null;
-  timer_ends_at: number | null;
-}
+import type { LiveHandlers, LiveTransport } from "@ai-tutor/core";
 
-export const UI_ATTRIBUTE = "tutor.ui";
-
-export type LiveStatus = "connecting" | "live" | "reconnecting" | "ended";
-
-export interface LiveHandlers {
-  onStatus(s: LiveStatus): void;
-  onUi(ui: TutorUi): void;
-  onCaption(c: { who: "tutor" | "you"; text: string; final: boolean }): void;
-  onTutorSpeaking(speaking: boolean): void;
-}
-
-/** The live lesson's connection, behind an interface so the page can be tested without WebRTC. */
-export interface LiveTransport {
-  connect(url: string, token: string, h: LiveHandlers): Promise<void>;
-  setMuted(muted: boolean): Promise<void>;
-  disconnect(): Promise<void>;
-}
-
-export function parseUi(raw: string | undefined): TutorUi | null {
-  if (!raw) return null;
-  try {
-    const v = JSON.parse(raw) as Partial<TutorUi>;
-    if (typeof v.state !== "string") return null;
-    return {
-      state: v.state,
-      part: v.part ?? null,
-      cue: v.cue ?? null,
-      timer: v.timer ?? null,
-      timer_ends_at: typeof v.timer_ends_at === "number" ? v.timer_ends_at : null,
-    };
-  } catch {
-    return null;
-  }
-}
+export {
+  parseUi,
+  UI_ATTRIBUTE,
+  type LiveHandlers,
+  type LiveStatus,
+  type LiveTransport,
+  type TutorUi,
+} from "@ai-tutor/core";
 
 /** Loads the LiveKit client only when a lesson starts, so the rest of the app stays small. */
 export class LazyLiveKitTransport implements LiveTransport {

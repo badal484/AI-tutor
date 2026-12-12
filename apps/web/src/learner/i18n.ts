@@ -1,6 +1,6 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
-import { en } from "./strings.en.js";
+import { en } from "@ai-tutor/core";
 
 /** English only for now; strings already go through keys so other languages can follow (HLD). */
 export const i18n = i18next.createInstance();

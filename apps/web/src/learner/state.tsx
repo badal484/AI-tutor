@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useTranslation } from "react-i18next";
 import type { LearnerApi } from "./client.js";
 import type { LiveTransport } from "./live.js";
-import type { Me } from "./types.js";
+import type { Me } from "@ai-tutor/core";
 
 export interface Services {
   api: LearnerApi;
@@ -84,10 +84,4 @@ export function Show<T>({ a, children }: { a: Async<T>; children: (d: T) => Reac
   return <>{children(a.data)}</>;
 }
 
-export const minutes = (seconds: number) => Math.max(0, Math.floor(seconds / 60));
-export const formatBand = (b: number | null | undefined) =>
-  b === null || b === undefined ? "–" : b.toFixed(1);
-export const formatDate = (iso: string, locale?: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(iso));
-export const formatDateTime = (iso: string, locale?: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+export { formatBand, formatDate, formatDateTime, minutes } from "@ai-tutor/core";

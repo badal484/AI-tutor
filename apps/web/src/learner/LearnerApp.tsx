@@ -17,7 +17,7 @@ import { Report } from "./pages/Report.js";
 import { SignIn } from "./pages/SignIn.js";
 import { Welcome } from "./pages/Welcome.js";
 import { ErrorNote, Loading, MeContext, ServicesContext, useApi, useMe, type Services } from "./state.js";
-import type { Me } from "./types.js";
+import type { Me } from "@ai-tutor/core";
 
 /** The learner web app. `auth` and `services` are injectable so tests run without Supabase or LiveKit. */
 export function LearnerApp({ auth, services }: { auth: AuthClient; services?: Services }) {
