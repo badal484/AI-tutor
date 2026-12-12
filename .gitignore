@@ -11,3 +11,4 @@ data/
 apps/api/data/
 /reports/
 apps/api/reports/
+apps/web/dist-demo/
