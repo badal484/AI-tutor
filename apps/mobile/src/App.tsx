@@ -18,6 +18,7 @@ import { History } from "./screens/History";
 import { Home } from "./screens/Home";
 import { Live } from "./screens/Live";
 import { Memory } from "./screens/Memory";
+import { Plans } from "./screens/Plans";
 import { Onboarding } from "./screens/Onboarding";
 import { Practice } from "./screens/Practice";
 import { Progress } from "./screens/Progress";
@@ -136,6 +137,7 @@ function MeGate() {
             />
             <Stack.Screen name="Report" component={Report} options={{ title: t("report.title") }} />
             <Stack.Screen name="Memory" component={Memory} options={{ title: t("memory.title") }} />
+            <Stack.Screen name="Plans" component={Plans} options={{ title: t("billing.title") }} />
           </>
         )}
       </Stack.Navigator>

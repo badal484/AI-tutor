@@ -2,6 +2,7 @@ import { LearnerCoreApi } from "@ai-tutor/core";
 import { FakeAuth, FakeLive, type FakeServer } from "@ai-tutor/core/testing";
 import { render } from "@testing-library/react-native";
 import { App } from "./App";
+import type { PurchaseStore, StoreProduct, StorePurchase } from "./purchases";
 import type { Services } from "./state";
 
 export { FakeAuth, FakeLive, FakeServer, me } from "@ai-tutor/core/testing";
@@ -14,10 +15,45 @@ export class FakeDevice {
   flags = new Map<string, string>();
 }
 
+/** A pretend App Store: products with prices, a payment sheet that buys or is closed, and what it owns. */
+export class FakeStore implements PurchaseStore {
+  readonly provider = "apple" as const;
+  bought: { productId: string; accountId: string }[] = [];
+  finished: string[] = [];
+  managed = 0;
+  /** What the next payment sheet does: buy, or the learner closes it. */
+  next: "buy" | "cancel" = "buy";
+  constructor(
+    public catalog: StoreProduct[] = [],
+    public held: StorePurchase[] = [],
+  ) {}
+  products = async (ids: string[]) => this.catalog.filter((p) => ids.includes(p.id));
+  buy = async (productId: string, accountId: string) => {
+    this.bought.push({ productId, accountId });
+    if (this.next === "cancel") return null;
+    const p: StorePurchase = {
+      productId,
+      receipt: { provider: "apple", signed_transaction: `jws.${productId}.signed-by-apple` },
+      raw: { id: `tx-${productId}` },
+    };
+    this.held.push(p);
+    return p;
+  };
+  finish = async (p: StorePurchase) => void this.finished.push(p.productId);
+  owned = async () => this.held;
+  manage = async () => void this.managed++;
+}
+
 /** Services backed by fakes: the API talks to `server`, the phone is `device`. */
 export async function services(
   server: FakeServer,
-  opts: { auth?: FakeAuth; live?: FakeLive; device?: FakeDevice; now?: () => number } = {},
+  opts: {
+    auth?: FakeAuth;
+    live?: FakeLive;
+    device?: FakeDevice;
+    now?: () => number;
+    purchases?: PurchaseStore;
+  } = {},
 ): Promise<Services> {
   const auth = opts.auth ?? new FakeAuth();
   const live = opts.live ?? new FakeLive();
@@ -40,6 +76,7 @@ export async function services(
       set: async (k, v) => void device.flags.set(k, v),
     },
     ...(opts.now ? { now: opts.now } : {}),
+    ...(opts.purchases ? { purchases: opts.purchases } : {}),
   };
 }
 
@@ -49,11 +86,18 @@ export async function renderApp(opts: {
   live?: FakeLive;
   device?: FakeDevice;
   now?: () => number;
+  purchases?: PurchaseStore;
 }) {
   const auth = opts.auth ?? new FakeAuth();
   const live = opts.live ?? new FakeLive();
   const device = opts.device ?? new FakeDevice();
-  const svc = await services(opts.server, { auth, live, device, ...(opts.now ? { now: opts.now } : {}) });
+  const svc = await services(opts.server, {
+    auth,
+    live,
+    device,
+    ...(opts.now ? { now: opts.now } : {}),
+    ...(opts.purchases ? { purchases: opts.purchases } : {}),
+  });
   const r = await render(<App auth={auth} services={svc} />);
   return { ...r, auth, live, device, api: svc.api };
 }

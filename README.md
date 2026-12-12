@@ -281,7 +281,9 @@ grading queue. Every change writes an audit row in the same transaction.
 
 In the web app, learners see their plans at `/plans` (linked from Account and the sidebar). Choosing a
 plan opens Stripe Checkout, which comes back to `/account?billing=success`; a card plan is changed or
-cancelled on Stripe's portal, and a plan bought on a phone points to that phone's store.
+cancelled on Stripe's portal, and a plan bought on a phone points to that phone's store. The phone
+app has the same Plans page; there it sells through the App Store or Google Play and has Restore
+purchases (see `apps/mobile/README.md` for the store setup).
 
 The staff console is the same web app at `/admin`. Staff sign in with Google, then with an
 authenticator app (turn on **Authentication > Multi-factor > TOTP** in Supabase; the console walks a

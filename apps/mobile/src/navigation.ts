@@ -18,6 +18,7 @@ export type RootParams = {
   Live: { started: StartedSession };
   Report: { id: string };
   Memory: undefined;
+  Plans: undefined;
 };
 
 export type RootProps<K extends keyof RootParams> = NativeStackScreenProps<RootParams, K>;

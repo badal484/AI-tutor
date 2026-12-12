@@ -104,7 +104,7 @@ export function Account({ navigation }: TabProps<"Account">) {
         <Pill>{t("account.planName", { plan: planLabel(me.plan.code) })}</Pill>
       </Card>
       <Card>
-        <Eyebrow>{t("account.plan", { plan: me.plan.code })}</Eyebrow>
+        <Eyebrow>{t("account.planName", { plan: planLabel(me.plan.code) })}</Eyebrow>
         <Text style={styles.h2}>{t("account.minutesTitle")}</Text>
         <View style={[styles.row, { alignItems: "baseline", gap: 4 }]}>
           <Text style={{ fontSize: 34, fontWeight: "800", color: colors.text, letterSpacing: -0.8 }}>
@@ -120,6 +120,11 @@ export function Account({ navigation }: TabProps<"Account">) {
             date: formatDate(me.minutes.period_end),
           })}
         </Muted>
+        <Button
+          kind={me.plan.code === "free" ? "accent" : "secondary"}
+          title={me.plan.code === "free" ? t("billing.seePlans") : t("billing.manage")}
+          onPress={() => navigation.navigate("Plans")}
+        />
       </Card>
       <Card>
         <CardHead title={t("account.profile")} />
