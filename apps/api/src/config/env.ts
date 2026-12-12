@@ -100,7 +100,7 @@ const EnvSchema = z.object({
   RESEND_API_KEY: optionalString,
   // Firebase service account key (the JSON, or the JSON in base64) for push to Android, iOS and web.
   FCM_SERVICE_ACCOUNT_JSON: optionalString,
-  EMAIL_FROM: z.string().default("AI English Tutor <no-reply@example.com>"),
+  EMAIL_FROM: z.string().default("Fluvera <no-reply@example.com>"),
   APP_URL: z.string().default("http://localhost:5173"),
 
   // Payments. Each provider stays off until its keys are set; plan ids map our plan codes to the

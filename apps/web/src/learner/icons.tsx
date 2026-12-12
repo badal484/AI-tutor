@@ -1,5 +1,14 @@
-import type { SVGProps } from "react";
-import { FILLED_ICONS, ICON_PATHS, LOGO_BUBBLE, LOGO_WAVES, type IconName } from "@ai-tutor/core";
+import { useId, type SVGProps } from "react";
+import {
+  BRAND_STOPS,
+  FILLED_ICONS,
+  ICON_PATHS,
+  LOGO_BAR_CY,
+  LOGO_BAR_W,
+  LOGO_BARS,
+  LOGO_BUBBLE,
+  type IconName,
+} from "@ai-tutor/core";
 
 export type { IconName };
 
@@ -32,12 +41,64 @@ export function Icon({
 }
 
 /** The app's mark: a speech bubble with sound waves. */
-export function Logo({ size = 32 }: { size?: number }) {
+/** An id that is safe inside an SVG `url(#…)` reference. */
+function useSvgId(prefix: string): string {
+  return prefix + useId().replace(/[^a-zA-Z0-9_-]/g, "");
+}
+
+/**
+ * Fluvera's mark. With `animated`, the voice bars move like speech, a light sweeps across the tile and
+ * the bubble breathes; all of it stops for people who ask for reduced motion (styles.css).
+ */
+export function Logo({ size = 32, animated = false }: { size?: number; animated?: boolean }) {
+  const id = useSvgId("logo");
+  const clip = useSvgId("logo-clip");
+  const shine = useSvgId("logo-shine");
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="logo-mark">
-      <rect width="32" height="32" rx="9" fill="var(--brand)" />
-      <path d={LOGO_BUBBLE} fill="#fff" />
-      <path d={LOGO_WAVES} stroke="var(--brand)" strokeWidth="1.8" strokeLinecap="round" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      className={animated ? "logo-mark animated" : "logo-mark"}
+    >
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor={BRAND_STOPS[0]} />
+          <stop offset="0.55" stopColor={BRAND_STOPS[1]} />
+          <stop offset="1" stopColor={BRAND_STOPS[2]} />
+        </linearGradient>
+        <clipPath id={clip}>
+          <rect width="32" height="32" rx="9" />
+        </clipPath>
+        <linearGradient id={shine} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#fff" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill={`url(#${id})`} />
+      {animated && (
+        <g clipPath={`url(#${clip})`}>
+          <g transform="skewX(-20)">
+            <rect className="logo-shine" x="-12" y="-2" width="9" height="36" fill={`url(#${shine})`} />
+          </g>
+        </g>
+      )}
+      <path className="logo-bubble" d={LOGO_BUBBLE} fill="#fff" />
+      {LOGO_BARS.map((bar, i) => (
+        <rect
+          key={bar.cx}
+          className="logo-bar"
+          x={bar.cx - LOGO_BAR_W / 2}
+          y={LOGO_BAR_CY - bar.h / 2}
+          width={LOGO_BAR_W}
+          height={bar.h}
+          rx={LOGO_BAR_W / 2}
+          fill={`url(#${id})`}
+          style={{ animationDelay: `${i * 0.16}s` }}
+        />
+      ))}
     </svg>
   );
 }
@@ -85,9 +146,19 @@ export function Ring({
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const f = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
+  const id = useSvgId("ring");
   return (
     <div className={`ring ring-${tone}`} style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        {tone === "brand" && (
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2={size} y2={size} gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#6a5cff" />
+              <stop offset="0.55" stopColor="#9b4dff" />
+              <stop offset="1" stopColor="#ff6b8b" />
+            </linearGradient>
+          </defs>
+        )}
         <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="ring-track" fill="none" />
         <circle
           cx={size / 2}
@@ -95,6 +166,7 @@ export function Ring({
           r={r}
           strokeWidth={stroke}
           className="ring-value"
+          style={tone === "brand" ? { stroke: `url(#${id})` } : undefined}
           fill="none"
           strokeLinecap="round"
           strokeDasharray={`${c * f} ${c}`}

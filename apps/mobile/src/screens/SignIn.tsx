@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { useAuth } from "../auth-context";
 import { useAction } from "../state";
-import { Button, colors, ErrorText, Gradient, H1, Logo, Muted, P, Screen, serif, styles } from "../ui";
+import { Button, colors, ErrorText, Gradient, H1, Logo, Muted, P, Screen, styles } from "../ui";
 
 /** Google is the only way in: one button, nothing to type. */
 export function SignIn() {
@@ -14,7 +14,7 @@ export function SignIn() {
     <Screen top style={{ gap: 28 }}>
       <View style={styles.listRow}>
         <Logo size={34} />
-        <Text style={{ color: colors.text, fontFamily: serif, fontWeight: "600", fontSize: 18 }}>
+        <Text style={{ color: colors.text, fontWeight: "800", fontSize: 18, letterSpacing: -0.4 }}>
           {t("app.name")}
         </Text>
       </View>
@@ -37,7 +37,7 @@ export function SignIn() {
       <Gradient id="sign-in" style={{ gap: 12 }}>
         <View style={styles.between}>
           <Text style={[styles.eyebrow, { color: colors.stageMuted }]}>{t("report.criteria.fc")}</Text>
-          <Text style={{ color: colors.stageInk, fontFamily: serif, fontSize: 24, fontWeight: "600" }}>
+          <Text style={{ color: colors.stageInk, fontSize: 24, fontWeight: "800", letterSpacing: -0.6 }}>
             {t("signIn.heroBand")}
           </Text>
         </View>

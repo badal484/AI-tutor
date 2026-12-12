@@ -1,7 +1,8 @@
 /** English interface strings. Every learner-facing string goes through a key (HLD global readiness). */
 export const en = {
   app: {
-    name: "AI English Tutor",
+    name: "Fluvera",
+    tagline: "Speak English with confidence",
     loading: "Loading…",
     retry: "Try again",
     error: "Something went wrong: {{message}}",
@@ -84,6 +85,8 @@ export const en = {
     placementStart: "Start the level check",
     nextLesson: "Your next lesson",
     start: "Start lesson",
+    moreLessons: "More ways to practise",
+    allLessons: "All lessons",
   },
   modes: {
     ielts_coach: "IELTS coach",

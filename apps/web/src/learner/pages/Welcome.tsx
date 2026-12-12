@@ -27,7 +27,7 @@ export function Welcome() {
     return (
       <div className="first-run">
         <section className="card">
-          <Logo size={44} />
+          <Logo size={44} animated />
           <p>{t("welcome.underAge")}</p>
           <p className="muted">{t("welcome.blocked")}</p>
         </section>
@@ -68,7 +68,7 @@ export function Welcome() {
           <span className="on" />
           <span />
         </div>
-        <Logo size={44} />
+        <Logo size={44} animated />
         <h1>{t("welcome.title")}</h1>
         <p className="notice">
           <Icon name="sparkle" size={18} />

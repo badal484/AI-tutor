@@ -1,8 +1,7 @@
 @import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/fraunces";
 
 /*
- * The learner app's design system: warm paper, ink and one tangerine accent, a serif for headlines.
+ * The learner app's design system: cool paper, deep ink and a violet-to-coral brand gradient.
  * Components read only these tokens, so the dark theme is the same rules with other values.
  */
 :root {
@@ -10,68 +9,84 @@
   --font:
     "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
-  --display: "Fraunces Variable", "Fraunces", "Iowan Old Style", Georgia, ui-serif, serif;
-  --bg: #f7f5f0;
+  --display: var(--font);
+  --bg: #f5f5fa;
   --surface: #ffffff;
-  --surface-2: #f1ede5;
-  --ink: #17181c;
-  --ink-2: #3b3d45;
-  --muted: #6d6f78;
-  --line: #e7e2d8;
-  --line-strong: #cfc8ba;
-  --brand: #e8552b;
-  --brand-2: #c9441d;
-  --brand-soft: #fdece4;
-  --accent: #0e7c6b;
-  --accent-soft: #e2f2ee;
-  --success: #138a5a;
-  --success-soft: #e3f4ec;
-  --warning: #b7791f;
-  --warning-soft: #fbf1df;
-  --danger: #d23f3f;
-  --danger-soft: #fbe9e8;
-  --c-fc: #e8552b;
-  --c-lr: #0e7c6b;
-  --c-gra: #d19a1a;
-  --c-pron: #8e4ec6;
-  --stage: #141519;
-  /* The main button: ink on paper; in the dark it turns to paper on ink. */
-  --btn: #17181c;
-  --btn-hover: #2e3037;
+  --surface-2: #eff0f7;
+  --ink: #0e1124;
+  --ink-2: #353a55;
+  --muted: #6a6f8a;
+  --line: #e5e6f0;
+  --line-strong: #cdd0e2;
+  --brand: #5b4cf5;
+  --brand-2: #4a3ae0;
+  --brand-soft: #eeecff;
+  --coral: #ff6b6b;
+  --accent: #0d9488;
+  --accent-soft: #dcf5f2;
+  --success: #12935c;
+  --success-soft: #def6ea;
+  --warning: #c2700c;
+  --warning-soft: #fdf0dc;
+  --danger: #e0294b;
+  --danger-soft: #fde6ea;
+  --c-fc: #5b4cf5;
+  --c-lr: #0d9488;
+  --c-gra: #e08a00;
+  --c-pron: #e0457b;
+  --stage: #0c0e22;
+  --grad: linear-gradient(120deg, #6a5cff 0%, #9b4dff 48%, #ff6b8b 100%);
+  --grad-soft: linear-gradient(135deg, #f1efff 0%, #fbeefb 55%, #fff0ee 100%);
+  --grad-stage:
+    radial-gradient(120% 90% at 0% 0%, rgb(106 92 255 / 55%) 0%, transparent 55%),
+    radial-gradient(90% 90% at 100% 100%, rgb(255 107 139 / 45%) 0%, transparent 55%),
+    radial-gradient(60% 60% at 70% 10%, rgb(155 77 255 / 35%) 0%, transparent 60%), #0c0e22;
+  /* The main button carries the brand gradient; quieter buttons are outlined or plain. */
+  --btn: #5b4cf5;
+  --btn-hover: #4a3ae0;
   --btn-ink: #ffffff;
-  --shadow-sm: 0 1px 2px rgb(23 24 28 / 4%);
-  --shadow: 0 1px 2px rgb(23 24 28 / 4%), 0 12px 32px -16px rgb(23 24 28 / 18%);
-  --shadow-lg: 0 24px 48px -20px rgb(23 24 28 / 28%);
+  --glow: 0 10px 26px -10px rgb(91 76 245 / 65%);
+  --shadow-sm: 0 1px 2px rgb(14 17 36 / 5%), 0 1px 1px rgb(14 17 36 / 3%);
+  --shadow: 0 1px 2px rgb(14 17 36 / 5%), 0 18px 40px -22px rgb(42 36 120 / 28%);
+  --shadow-lg: 0 30px 60px -26px rgb(42 36 120 / 38%);
   --r: 22px;
   --r-sm: 14px;
-  --side: 248px;
+  --side: 256px;
   --tabbar: 68px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121316;
-    --surface: #1b1c20;
-    --surface-2: #24252b;
-    --ink: #f3f1ec;
-    --ink-2: #d4d1c9;
-    --muted: #9d9b95;
-    --line: #2f3036;
-    --line-strong: #474850;
-    --brand: #ff7a4d;
-    --brand-2: #ff9670;
-    --brand-soft: #3a2119;
-    --accent: #3cc4ad;
-    --accent-soft: #14312c;
-    --success-soft: #11291f;
-    --warning-soft: #30260f;
-    --danger-soft: #361819;
-    --c-fc: #ff7a4d;
-    --c-lr: #3cc4ad;
-    --btn: #f3f1ec;
-    --btn-hover: #ffffff;
-    --btn-ink: #17181c;
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 32px -16px rgb(0 0 0 / 60%);
+    --bg: #0b0d1a;
+    --surface: #14172a;
+    --surface-2: #1d2136;
+    --ink: #f2f3fb;
+    --ink-2: #c9cce0;
+    --muted: #8f93ad;
+    --line: #262a42;
+    --line-strong: #3a3f5c;
+    --brand: #8b7dff;
+    --brand-2: #a497ff;
+    --brand-soft: #231f4a;
+    --accent: #2dd4bf;
+    --accent-soft: #0f2e2c;
+    --success: #34d399;
+    --success-soft: #0f2a20;
+    --warning: #fbbf24;
+    --warning-soft: #2e230c;
+    --danger: #fb7185;
+    --danger-soft: #34151d;
+    --c-fc: #8b7dff;
+    --c-lr: #2dd4bf;
+    --c-gra: #fbbf24;
+    --c-pron: #f472b6;
+    --grad-soft: linear-gradient(135deg, #1d1a3d 0%, #2a1a35 55%, #2d1c22 100%);
+    --btn: #7b6cff;
+    --btn-hover: #8b7dff;
+    --btn-ink: #ffffff;
+    --glow: 0 10px 28px -10px rgb(123 108 255 / 60%);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 35%);
+    --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 18px 40px -22px rgb(0 0 0 / 70%);
+    --shadow-lg: 0 30px 60px -26px rgb(0 0 0 / 80%);
   }
 }
 
@@ -85,7 +100,19 @@ body {
   margin: 0;
 }
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(
+      900px 480px at 85% -120px,
+      color-mix(in srgb, var(--brand) 12%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      700px 420px at -10% -160px,
+      color-mix(in srgb, var(--coral) 9%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--ink);
   font: 16px/1.55 var(--font);
   -webkit-font-smoothing: antialiased;
@@ -102,9 +129,15 @@ h1,
 .display {
   font-family: var(--display);
   font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
-  font-weight: 560;
-  font-variation-settings: "opsz" 96;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+/* A word or two in the brand gradient, for headlines. */
+.grad-text {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 h2 {
   font-size: 1.1rem;
@@ -161,7 +194,9 @@ a {
   flex-direction: column;
   gap: 6px;
   padding: 24px 14px;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-right: 1px solid var(--line);
 }
 .brand {
@@ -169,9 +204,8 @@ a {
   align-items: center;
   gap: 10px;
   padding: 0 10px 24px;
-  font-family: var(--display);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   font-size: 1.12rem;
   color: var(--ink);
   text-decoration: none;
@@ -181,12 +215,13 @@ a {
   gap: 2px;
 }
 .sidenav a {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 46px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: 14px;
   color: var(--ink-2);
   font-weight: 600;
   font-size: 0.95rem;
@@ -200,8 +235,21 @@ a {
   color: var(--ink);
 }
 .sidenav a.active {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--brand-soft);
+  color: var(--brand-2);
+}
+.sidenav a.active .icon {
+  color: var(--brand);
+}
+.sidenav a.active::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--grad);
 }
 .side-foot {
   margin-top: auto;
@@ -211,8 +259,8 @@ a {
 .plan-chip {
   border-radius: 18px;
   padding: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--grad-soft);
+  border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--line));
   display: grid;
   gap: 8px;
   font-size: 0.82rem;
@@ -317,6 +365,9 @@ a {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .sidenav a.active::before {
+    display: none;
+  }
 }
 
 /* Phones: a top bar with the brand, and a tab bar fixed along the bottom edge. */
@@ -372,7 +423,16 @@ a {
   }
   .sidenav a.active {
     background: transparent;
-    color: var(--ink);
+    color: var(--brand-2);
+  }
+  .sidenav a.active::before {
+    left: 30%;
+    right: 30%;
+    top: -6px;
+    bottom: auto;
+    width: auto;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
   }
   .sidenav a.active .icon {
     color: var(--brand);
@@ -397,8 +457,8 @@ a {
   display: grid;
   place-items: center;
   font-weight: 800;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--grad);
+  color: #fff;
   flex: none;
   text-decoration: none;
 }
@@ -415,7 +475,7 @@ a {
   border: 1px solid var(--line);
   border-radius: var(--r);
   padding: 24px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow);
   display: grid;
   gap: 14px;
   align-content: start;
@@ -456,8 +516,10 @@ a {
   text-align: center;
 }
 .eyebrow {
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 .row {
@@ -540,6 +602,12 @@ a {
   background: var(--brand-soft);
   color: var(--brand);
   flex: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+.tile.grad {
+  background: var(--grad);
+  color: #fff;
+  box-shadow: var(--glow);
 }
 .tile.accent {
   background: var(--accent-soft);
@@ -575,6 +643,7 @@ a.button {
   border: 1.5px solid transparent;
   background: var(--btn);
   color: var(--btn-ink);
+  box-shadow: var(--glow);
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -583,11 +652,14 @@ a.button {
     background 0.16s,
     color 0.16s,
     border-color 0.16s,
-    transform 0.08s;
+    box-shadow 0.16s,
+    filter 0.16s,
+    transform 0.12s;
 }
 button:hover,
 a.button:hover {
   background: var(--btn-hover);
+  transform: translateY(-1px);
 }
 button:active,
 a.button:active {
@@ -598,6 +670,8 @@ button:disabled:hover {
   background: var(--surface-2);
   color: var(--muted);
   border-color: transparent;
+  box-shadow: none;
+  filter: none;
   cursor: not-allowed;
   transform: none;
 }
@@ -611,20 +685,24 @@ button.block,
 a.button.block {
   width: 100%;
 }
+/* Starting to speak gets the full brand gradient. */
 button.accent,
 a.button.accent {
-  background: var(--brand);
+  background: var(--grad);
   color: #fff;
+  box-shadow: 0 12px 30px -12px rgb(155 77 255 / 70%);
 }
 button.accent:hover,
 a.button.accent:hover {
-  background: var(--brand-2);
+  background: var(--grad);
+  filter: brightness(1.06) saturate(1.05);
 }
 button.secondary,
 a.button.secondary {
-  background: transparent;
+  background: var(--surface);
   color: var(--ink);
   border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
 }
 button.secondary:hover,
 a.button.secondary:hover {
@@ -632,6 +710,7 @@ a.button.secondary:hover {
   border-color: var(--ink-2);
 }
 button.ghost {
+  box-shadow: none;
   background: transparent;
   color: var(--ink-2);
 }
@@ -642,11 +721,13 @@ button.ghost:hover {
 button.danger {
   background: var(--danger);
   color: #fff;
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--danger) 70%, transparent);
 }
 button.danger:hover {
   background: color-mix(in srgb, var(--danger) 85%, black);
 }
 button.danger-outline {
+  box-shadow: none;
   background: transparent;
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
@@ -655,6 +736,7 @@ button.danger-outline:hover {
   background: var(--danger-soft);
 }
 button.link {
+  box-shadow: none;
   min-height: 32px;
   padding: 0 2px;
   background: none;
@@ -669,6 +751,7 @@ button.link:hover {
   background: none;
 }
 button.icon-btn {
+  box-shadow: none;
   min-height: 44px;
   width: 44px;
   padding: 0;
@@ -686,6 +769,7 @@ button.icon-btn[aria-pressed="true"] {
   background: var(--brand-soft);
 }
 button.chip {
+  box-shadow: none;
   min-height: 40px;
   padding: 0 16px;
   font-size: 0.88rem;
@@ -701,6 +785,7 @@ button.chip:hover {
 }
 /* Google's own button style: white with its four-colour mark, as its branding rules ask. */
 button.google {
+  box-shadow: none;
   background: #ffffff;
   color: #1f1f1f;
   border: 1px solid #747775;
@@ -1060,40 +1145,43 @@ a.row-item:hover {
 .hero {
   position: relative;
   overflow: hidden;
-  border-radius: 28px;
-  padding: clamp(24px, 4vw, 44px);
-  background: var(--stage);
-  color: #f3f1ec;
+  isolation: isolate;
+  border-radius: 30px;
+  padding: clamp(26px, 4vw, 48px);
+  background: var(--grad-stage);
+  color: #f4f3ff;
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 24px;
   align-items: center;
+  box-shadow: var(--shadow-lg);
 }
-.hero::after {
+/* A faint dot grid over the glow, so the panel has texture rather than a flat fill. */
+.hero::before {
   content: "";
   position: absolute;
-  width: 420px;
-  height: 420px;
-  right: -140px;
-  bottom: -220px;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--brand) 45%, transparent), transparent 70%);
-  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgb(255 255 255 / 9%) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(110deg, transparent 25%, black 75%);
+  -webkit-mask-image: linear-gradient(110deg, transparent 25%, black 75%);
 }
 .hero > * {
   position: relative;
 }
 .hero .eyebrow {
-  color: rgb(243 241 236 / 70%);
+  color: rgb(244 243 255 / 72%);
 }
 .hero .hero-title {
   font-family: var(--display);
-  font-weight: 560;
-  font-size: clamp(1.9rem, 1.3rem + 2.2vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  font-size: clamp(2rem, 1.3rem + 2.4vw, 3rem);
   margin: 10px 0 12px;
 }
 .hero p {
-  color: rgb(243 241 236 / 82%);
+  color: rgb(244 243 255 / 82%);
   max-width: 46ch;
 }
 .hero .meta {
@@ -1103,46 +1191,74 @@ a.row-item:hover {
   margin-top: 18px;
 }
 .hero .meta .pill {
-  background: rgb(255 255 255 / 10%);
-  border-color: transparent;
-  color: #f3f1ec;
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 14%);
+  color: #f4f3ff;
+  backdrop-filter: blur(8px);
 }
 .hero a.button {
   margin-top: 26px;
-  background: var(--brand);
-  color: #fff;
+  background: #ffffff;
+  color: #2a1f8f;
+  box-shadow: 0 14px 34px -12px rgb(0 0 0 / 55%);
 }
 .hero a.button:hover {
-  background: var(--brand-2);
+  background: #ffffff;
+  filter: none;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 65%);
 }
 .hero-visual {
   display: grid;
   place-items: center;
 }
 .mic-orb {
-  width: 176px;
-  height: 176px;
+  position: relative;
+  width: 188px;
+  height: 188px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgb(255 255 255 / 6%);
-  box-shadow:
-    0 0 0 20px rgb(255 255 255 / 4%),
-    0 0 0 40px rgb(255 255 255 / 2%);
-  animation: breathe 4s ease-in-out infinite;
+}
+/* Two rings that ripple out from the microphone, as if it is listening. */
+.mic-orb::before,
+.mic-orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 28%);
+  animation: ripple 3.2s ease-out infinite;
+}
+.mic-orb::after {
+  animation-delay: 1.6s;
 }
 .mic-orb > span {
-  width: 96px;
-  height: 96px;
+  position: relative;
+  width: 108px;
+  height: 108px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--brand);
+  background: var(--grad);
   color: #fff;
+  box-shadow:
+    0 0 0 10px rgb(255 255 255 / 8%),
+    0 20px 50px -10px rgb(155 77 255 / 80%);
+  animation: breathe 4s ease-in-out infinite;
 }
 @keyframes breathe {
   50% {
-    transform: scale(1.045);
+    transform: scale(1.05);
+  }
+}
+@keyframes ripple {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
   }
 }
 @media (max-width: 720px) {
@@ -1156,6 +1272,85 @@ a.row-item:hover {
   .hero a.button {
     width: 100%;
   }
+}
+/* The other lessons, each as a card with its own colour. */
+.lesson-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+}
+.lesson-card {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 20px;
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    transform 0.16s,
+    box-shadow 0.16s,
+    border-color 0.16s;
+}
+.lesson-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+}
+.lesson-card h3 {
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.lesson-card p {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.lesson-card .go {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  color: var(--line-strong);
+  transition:
+    color 0.16s,
+    transform 0.16s;
+}
+.lesson-card:hover .go {
+  color: var(--brand);
+  transform: translateX(3px);
+}
+.lesson-card.ielts_coach .tile {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.lesson-card.ielts_mock .tile {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.lesson-card.interview .tile {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.lesson-card.everyday .tile {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.section-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 6px;
+}
+.section-title h2 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 .stat-card {
   display: flex;
@@ -1206,7 +1401,7 @@ a.row-item:hover {
 .stats-strip .tile {
   width: 52px;
   height: 52px;
-  border-radius: 50%;
+  border-radius: 16px;
 }
 @media (max-width: 600px) {
   .stats-strip {
@@ -1298,7 +1493,7 @@ button.choice[aria-checked="true"] {
 .plan-stats div {
   padding: 14px 8px;
   border-radius: 14px;
-  background: var(--surface-2);
+  background: var(--grad-soft);
   border: 1px solid var(--line);
   text-align: center;
 }
@@ -1398,21 +1593,25 @@ button.choice[aria-checked="true"] {
   border: 1px solid var(--line);
 }
 .tier.featured {
-  border-color: var(--ink);
-  box-shadow: var(--shadow);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    var(--grad) border-box;
+  box-shadow: var(--shadow-lg);
 }
 .tier h2 {
   margin: 0 0 6px;
   font-family: var(--display);
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   font-size: 1.35rem;
 }
 .tier .price {
   margin: 0;
   font-family: var(--display);
   font-size: 2.4rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.04em;
   line-height: 1.1;
 }
 .tier .price span {
@@ -1460,9 +1659,9 @@ button.choice[aria-checked="true"] {
   min-height: 100vh;
   min-height: 100dvh;
   background:
-    radial-gradient(900px 520px at 50% -10%, rgb(232 85 43 / 26%), transparent 60%),
-    radial-gradient(600px 380px at 100% 100%, rgb(14 124 107 / 16%), transparent 60%), var(--stage);
-  color: #f3f1ec;
+    radial-gradient(900px 520px at 50% -10%, rgb(106 92 255 / 34%), transparent 60%),
+    radial-gradient(600px 380px at 100% 100%, rgb(255 107 139 / 22%), transparent 60%), var(--stage);
+  color: #f4f3ff;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
@@ -1723,7 +1922,7 @@ button.choice[aria-checked="true"] {
   background: rgb(255 255 255 / 20%);
 }
 .live-controls button.round[aria-pressed="true"] {
-  background: #f3f1ec;
+  background: #f4f3ff;
   color: var(--stage);
 }
 .live-controls button.danger {
@@ -1980,8 +2179,9 @@ audio {
   overflow: hidden;
   margin: 16px 16px 16px 0;
   border-radius: 32px;
-  background: var(--stage);
-  color: #f3f1ec;
+  background: var(--grad-stage);
+  color: #f4f3ff;
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2004,10 +2204,12 @@ audio {
 }
 .art-quote {
   font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
   font-size: clamp(1.2rem, 0.9rem + 1vw, 1.6rem);
   line-height: 1.35;
   max-width: 28ch;
-  color: rgb(243 241 236 / 88%);
+  color: rgb(244 243 255 / 88%);
 }
 .sample {
   max-width: 380px;
@@ -2015,8 +2217,11 @@ audio {
   gap: 14px;
   padding: 22px;
   border-radius: 22px;
-  background: rgb(255 255 255 / 7%);
-  border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(255 255 255 / 9%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 24px 50px -24px rgb(0 0 0 / 60%);
 }
 .sample-q {
   display: flex;
@@ -2025,19 +2230,20 @@ audio {
   gap: 12px;
 }
 .sample .eyebrow {
-  color: rgb(243 241 236 / 65%);
+  color: rgb(244 243 255 / 65%);
 }
 .sample-q b {
   font-family: var(--display);
-  font-size: 1.6rem;
-  font-weight: 560;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 .sample p {
-  color: rgb(243 241 236 / 82%);
+  color: rgb(244 243 255 / 82%);
   font-size: 0.95rem;
 }
 .sample .crit span {
-  color: rgb(243 241 236 / 75%);
+  color: rgb(244 243 255 / 75%);
 }
 .sample .bar {
   background: rgb(255 255 255 / 12%);
@@ -2082,7 +2288,7 @@ audio {
   background: var(--line);
 }
 .steps span.on {
-  background: var(--brand);
+  background: var(--grad);
 }
 
 /* ---- Small helpers used across pages ------------------------------------------------------------ */
@@ -2316,4 +2522,195 @@ form.dispute {
 /* A field's helper line sits under its control in plain weight. */
 label .hint {
   font-weight: 400;
+}
+
+/* ---- Fluvera mark and splash ------------------------------------------------------------------------
+ * The voice bars "talk", a light sweeps over the tile and the bubble breathes. The brand mark in the
+ * sidebar only moves on hover; the splash and the sign-in page show it moving.
+ */
+.logo-mark {
+  flex: none;
+  overflow: visible;
+}
+.logo-mark .logo-bar,
+.logo-mark .logo-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.logo-mark.animated .logo-bar,
+.brand:hover .logo-mark .logo-bar {
+  animation: fv-talk 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.logo-mark.animated .logo-bubble {
+  animation: fv-breathe 2.6s ease-in-out infinite;
+}
+.logo-mark .logo-shine {
+  animation: fv-shine 3.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes fv-talk {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  25% {
+    transform: scaleY(0.4);
+  }
+  55% {
+    transform: scaleY(1.25);
+  }
+  80% {
+    transform: scaleY(0.75);
+  }
+}
+@keyframes fv-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+@keyframes fv-shine {
+  0% {
+    transform: translateX(0);
+  }
+  45%,
+  100% {
+    transform: translateX(56px);
+  }
+}
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--grad-stage);
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  animation: fv-splash-in 0.35s ease-out both;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease,
+    filter 0.5s ease;
+}
+.splash.leaving {
+  opacity: 0;
+  transform: scale(1.04);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.splash-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 220px;
+  margin-bottom: 6px;
+}
+.splash-mark .logo-mark {
+  position: relative;
+  border-radius: 32px;
+  box-shadow:
+    0 24px 60px -12px rgb(122 82 255 / 0.65),
+    0 0 0 1px rgb(255 255 255 / 0.12);
+  animation: fv-pop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.splash-ring {
+  position: absolute;
+  inset: 54px;
+  border-radius: 40px;
+  border: 2px solid rgb(176 150 255 / 0.55);
+  animation: fv-ripple 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+.splash-ring:nth-child(2) {
+  animation-delay: 0.8s;
+}
+.splash-ring:nth-child(3) {
+  animation-delay: 1.6s;
+}
+.splash-word {
+  display: flex;
+  font-size: clamp(40px, 9vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.splash-word span {
+  display: inline-block;
+  background: linear-gradient(180deg, #fff 30%, #d9d2ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: fv-letter 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.splash-tag {
+  margin: 0;
+  color: #c9c6ea;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  animation: fv-letter 0.7s 0.9s ease-out both;
+}
+.splash-bar {
+  width: 132px;
+  height: 4px;
+  margin-top: 18px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.splash-bar span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--grad);
+  animation: fv-load 1.2s ease-in-out infinite;
+}
+@keyframes fv-splash-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fv-pop {
+  0% {
+    transform: scale(0.4) rotate(-12deg);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes fv-ripple {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@keyframes fv-letter {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+@keyframes fv-load {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
 }

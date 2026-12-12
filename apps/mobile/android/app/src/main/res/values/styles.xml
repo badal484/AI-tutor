@@ -4,6 +4,8 @@
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <!-- The launch background matches the in-app splash, so cold start shows no white flash. -->
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 
 </resources>

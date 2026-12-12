@@ -1,12 +1,14 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Link } from "react-router";
-import { modeForGoal, type Overall } from "@ai-tutor/core";
+import { modeForGoal, type Mode, type Overall } from "@ai-tutor/core";
 import { Icon, Ring } from "../icons.js";
 import { formatBand, formatDate, minutes, Show, useApi, useAsync } from "../state.js";
 import { MODE_ICON } from "../ui.js";
 
 const DAY_MS = 86_400_000;
+/** The lessons a learner can pick on Home, besides the one suggested for today. */
+const LESSONS: Mode[] = ["ielts_coach", "ielts_mock", "interview", "everyday"];
 
 export function Home() {
   const { t } = useTranslation();
@@ -88,7 +90,7 @@ export function Home() {
                 </div>
               </div>
               <div className="stat">
-                <span className="tile accent">
+                <span className="tile grad">
                   <Icon name="flame" size={20} />
                 </span>
                 <div>
@@ -127,6 +129,30 @@ export function Home() {
                 </div>
               )}
             </section>
+
+            {!needsPlacement && (
+              <section aria-labelledby="more-lessons">
+                <div className="section-title">
+                  <h2 id="more-lessons">{t("home.moreLessons")}</h2>
+                  <Link className="text-link" to="/practice">
+                    {t("home.allLessons")}
+                    <Icon name="chevronRight" size={16} />
+                  </Link>
+                </div>
+                <div className="lesson-grid" style={{ marginTop: 12 }}>
+                  {LESSONS.filter((m) => m !== mode).map((m) => (
+                    <Link key={m} className={`lesson-card ${m}`} to={`/practice?mode=${m}`}>
+                      <span className="tile">
+                        <Icon name={MODE_ICON[m]} size={22} />
+                      </span>
+                      <h3>{t(`modes.${m}`)}</h3>
+                      <p>{t(`modeHelp.${m}`)}</p>
+                      <Icon name="arrowRight" size={18} className="go" />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {h.last_report && (
               <section className="card">

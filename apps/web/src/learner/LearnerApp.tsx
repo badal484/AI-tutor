@@ -18,6 +18,7 @@ import { Report } from "./pages/Report.js";
 import { SignIn } from "./pages/SignIn.js";
 import { Welcome } from "./pages/Welcome.js";
 import { Icon, Logo } from "./icons.js";
+import { SplashGate } from "./Splash.js";
 import {
   ErrorNote,
   Loading,
@@ -41,26 +42,28 @@ export function LearnerApp({ auth, services }: { auth: AuthClient; services?: Se
     <I18nextProvider i18n={i18n}>
       <AuthContext.Provider value={auth}>
         <ServicesContext.Provider value={svc}>
-          <SignedIn>
-            <Routes>
-              <Route element={<MeGate />}>
-                <Route path="welcome" element={<Welcome />} />
-                <Route path="onboarding" element={<Onboarding />} />
-                <Route path="live/:id" element={<Live />} />
-                <Route element={<Shell />}>
-                  <Route index element={<Home />} />
-                  <Route path="practice" element={<Practice />} />
-                  <Route path="sessions" element={<History />} />
-                  <Route path="sessions/:id" element={<Report />} />
-                  <Route path="progress" element={<Progress />} />
-                  <Route path="memory" element={<Memory />} />
-                  <Route path="account" element={<Account />} />
-                  <Route path="plans" element={<Plans />} />
+          <SplashGate>
+            <SignedIn>
+              <Routes>
+                <Route element={<MeGate />}>
+                  <Route path="welcome" element={<Welcome />} />
+                  <Route path="onboarding" element={<Onboarding />} />
+                  <Route path="live/:id" element={<Live />} />
+                  <Route element={<Shell />}>
+                    <Route index element={<Home />} />
+                    <Route path="practice" element={<Practice />} />
+                    <Route path="sessions" element={<History />} />
+                    <Route path="sessions/:id" element={<Report />} />
+                    <Route path="progress" element={<Progress />} />
+                    <Route path="memory" element={<Memory />} />
+                    <Route path="account" element={<Account />} />
+                    <Route path="plans" element={<Plans />} />
+                  </Route>
+                  <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
-          </SignedIn>
+              </Routes>
+            </SignedIn>
+          </SplashGate>
         </ServicesContext.Provider>
       </AuthContext.Provider>
     </I18nextProvider>

@@ -16,6 +16,8 @@
   "scripts": {
     "dev": "npm run dev -w @ai-tutor/api",
     "dev:web": "npm run dev -w @ai-tutor/web",
+    "demo": "npm run demo -w @ai-tutor/web",
+    "demo:phone": "npm --prefix apps/mobile run preview",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",

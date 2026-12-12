@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Linking, Platform, Share } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { App } from "./App";
+import { SplashGate } from "./brand";
 import { authFromConfig } from "./auth";
 import { config } from "./config";
 import { NativeLiveKitTransport } from "./livekit";
@@ -31,7 +32,9 @@ export function Root() {
   );
   return (
     <SafeAreaProvider>
-      <App auth={auth} services={services} />
+      <SplashGate>
+        <App auth={auth} services={services} />
+      </SplashGate>
     </SafeAreaProvider>
   );
 }

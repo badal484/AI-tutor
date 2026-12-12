@@ -35,7 +35,7 @@ export function SignIn() {
     <div className="auth">
       <section className="auth-main">
         <span className="brand">
-          <Logo size={34} />
+          <Logo size={34} animated />
           <span>{t("app.name")}</span>
         </span>
         <div className="auth-copy">

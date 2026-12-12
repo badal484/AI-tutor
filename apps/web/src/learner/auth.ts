@@ -71,7 +71,7 @@ export class SupabaseAuth implements AuthClient, MfaClient {
     const { data, error } = await this.sb.auth.mfa.enroll({
       factorType: "totp",
       friendlyName: "Authenticator app",
-      issuer: "AI Tutor staff",
+      issuer: "Fluvera staff",
     });
     if (error) throw new Error(error.message);
     return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
