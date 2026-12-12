@@ -46,7 +46,9 @@ apps/
     src/api/                  the API client, service tokens and the ordered write queue
     src/livekit/              LiveKit wiring: models with fallbacks, the voice.Agent, room events
     test/                     vitest suite on a manual clock; no keys or network needed
-  web/      React (Vite): record, upload and blind-grading pages for the pilot
+  web/      React (Vite) learner app, plus the pilot's record and grading pages under /pilot
+    src/learner/              sign-in, age check and consents, onboarding, home, practice, the
+                              live lesson (LiveKit), reports, history, progress, memory, account
   mobile/   reserved for the React Native CLI learner app (not started)
 ```
 
@@ -65,7 +67,7 @@ Run the pilot tools locally:
 ```bash
 cp apps/api/.env.example apps/api/.env      # then set ADMIN_TOKEN, RECORDER_TOKEN and GRADER_TOKENS
 npm run dev                                 # API on http://localhost:8080
-npm run dev:web                             # pages on http://localhost:5173
+npm run dev:web                             # pages on http://localhost:5173/pilot
 ```
 
 Make each access code long and random, for example with `openssl rand -hex 24`. Recording and
@@ -143,6 +145,23 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
 falls back silently.
+
+## The learner web app
+
+```bash
+cp apps/web/.env.example apps/web/.env.local   # set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+npm run dev                                    # API on http://localhost:8080
+npm run dev:web                                # app on http://localhost:5173
+```
+
+Learners sign in with Google or a code emailed by Supabase. The first visit asks for their birth
+year (only "18 or over" is kept), shows the AI notice and takes the terms and recording choices,
+then asks about their goals. A live lesson needs the API's LiveKit keys and a running agent. The
+interface strings live in `src/learner/strings.en.ts`, so other languages can be added later.
+
+The app uses browser routes (`/practice`, `/sessions/:id`), so the host must serve `index.html`
+for any path it doesn't have a file for (on Netlify, Vercel or Cloudflare Pages that's a single
+rewrite rule). Set the API's `CORS_ORIGIN` to the app's address.
 
 ## Running the pilot
 
