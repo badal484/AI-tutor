@@ -130,6 +130,8 @@ export interface ReportResponse {
   status: string;
   report_version?: number;
   report: Report | null;
+  /** The learner's thumbs up (true) or down (false) on the whole lesson, once given. */
+  rating?: boolean | null;
 }
 
 export interface ProgressPoint {

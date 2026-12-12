@@ -45,10 +45,18 @@ export function Report() {
         </section>
       </>
     );
-  return <ReportView sessionId={id!} report={r.data.report} />;
+  return <ReportView sessionId={id!} report={r.data.report} rating={r.data.rating ?? null} />;
 }
 
-function ReportView({ sessionId, report }: { sessionId: string; report: ReportBody }) {
+function ReportView({
+  sessionId,
+  report,
+  rating,
+}: {
+  sessionId: string;
+  report: ReportBody;
+  rating: boolean | null;
+}) {
   const { t } = useTranslation();
   const api = useApi();
   const placement = useAsync(
@@ -109,11 +117,82 @@ function ReportView({ sessionId, report }: { sessionId: string; report: ReportBo
           )}
         </div>
       </section>
+      <RateLesson sessionId={sessionId} initial={rating} />
       <h2>{t("report.answers")}</h2>
       {report.answers.map((a, n) => (
         <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} n={n + 1} />
       ))}
     </>
+  );
+}
+
+/** A thumbs up or down on the whole lesson. The canary guard compares these between releases. */
+function RateLesson({ sessionId, initial }: { sessionId: string; initial: boolean | null }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const [rating, setRating] = useState<boolean | null>(initial);
+  const [asking, setAsking] = useState(initial === null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const rate = async (helpful: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.rateLesson(sessionId, helpful);
+      setRating(helpful);
+      setAsking(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card rate-card" aria-label={t("report.rateTitle")}>
+      {asking ? (
+        <>
+          <div>
+            <h2>{t("report.rateTitle")}</h2>
+            <p className="muted small">{t("report.rateSub")}</p>
+          </div>
+          <div className="row rate-actions">
+            <button
+              type="button"
+              className="secondary"
+              aria-pressed={rating === true}
+              disabled={busy}
+              onClick={() => void rate(true)}
+            >
+              <Icon name="thumbUp" size={18} />
+              {t("report.rateYes")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              aria-pressed={rating === false}
+              disabled={busy}
+              onClick={() => void rate(false)}
+            >
+              <Icon name="thumbDown" size={18} />
+              {t("report.rateNo")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="rate-done">
+          <Icon name={rating ? "thumbUp" : "thumbDown"} size={20} />
+          <p>{t(rating ? "report.ratedYes" : "report.ratedNo")}</p>
+          <button type="button" className="link" onClick={() => setAsking(true)}>
+            {t("report.rateChange")}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

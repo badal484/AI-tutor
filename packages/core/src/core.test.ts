@@ -170,3 +170,19 @@ describe("app logic", () => {
     expect(retentionKey(0.85)).toBe("memory.retentionLevels.r85");
   });
 });
+
+describe("the sample world", () => {
+  it("keeps a lesson's thumbs up or down and returns it with the report", async () => {
+    const { createSampleWorld } = await import("./sample.js");
+    const world = createSampleWorld();
+    const api = new LearnerCoreApi({
+      base: "http://api.test",
+      token: async () => "tok",
+      device: "web",
+      fetcher: world.fetcher,
+    });
+    expect((await api.report("s1")).rating).toBeNull();
+    await api.rateLesson("s1", false);
+    expect((await api.report("s1")).rating).toBe(false);
+  });
+});

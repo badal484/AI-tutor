@@ -271,7 +271,8 @@ describe("report", () => {
     const server = historyServer()
       .on("GET /v1/sessions/s1/report", { body: { status: "ready", report } })
       .on("POST /v1/turns/t1/corrections/0/feedback", { status: 201, body: {} })
-      .on("POST /v1/disputes", { status: 201, body: {} });
+      .on("POST /v1/disputes", { status: 201, body: {} })
+      .on("PUT /v1/sessions/s1/rating", (c) => ({ body: { session_id: "s1", ...(c.body as object) } }));
     await openReport(server);
     expect(await screen.findByText("Likely band 6.0 to 7.0")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Why we show a range" }));
@@ -291,6 +292,13 @@ describe("report", () => {
       reason: "misheard_accent",
       note: "I said went",
     });
+    await fireEvent.press(screen.getByRole("button", { name: "Yes, it helped" }));
+    await screen.findByText("Glad it helped. Thanks for telling us.");
+    expect(server.last("PUT", "/v1/sessions/s1/rating")?.body).toEqual({ helpful: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Change answer" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Not really" }));
+    await screen.findByText("Thanks for telling us. We'll use it to improve.");
+    expect(server.last("PUT", "/v1/sessions/s1/rating")?.body).toEqual({ helpful: false });
   });
 
   it("opens a recording's link in the phone's player, or says to use the web app", async () => {

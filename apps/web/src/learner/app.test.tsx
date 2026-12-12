@@ -274,6 +274,7 @@ describe("the report", () => {
       )
       .on("POST /v1/turns/t1/corrections/0/feedback", { body: { ok: true } })
       .on("POST /v1/disputes", { status: 201, body: { id: "d1" } })
+      .on("PUT /v1/sessions/s1/rating", (c) => ({ body: { session_id: "s1", ...(c.body as object) } }))
       .on("GET /v1/sessions/s1/turns/1/audio", { body: { url: "https://files.test/a.webm" } });
     renderApp("/sessions/s1", { server });
     expect(await screen.findByText(/Your report is being written/)).toBeTruthy();
@@ -298,6 +299,14 @@ describe("the report", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(server.last("POST", "/v1/disputes")!.body).toEqual({ turn_id: "t1", reason: "misheard_accent" });
     expect(await screen.findByText("Sent. A reviewer will look at it.")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Not really" }));
+    expect(server.last("PUT", "/v1/sessions/s1/rating")!.body).toEqual({ helpful: false });
+    expect(await screen.findByText("Thanks for telling us. We'll use it to improve.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Change answer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, it helped" }));
+    expect(server.last("PUT", "/v1/sessions/s1/rating")!.body).toEqual({ helpful: true });
+    expect(await screen.findByText("Glad it helped. Thanks for telling us.")).toBeTruthy();
   }, 10_000);
 });
 

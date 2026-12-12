@@ -157,6 +157,8 @@ export class LearnerCoreApi {
   progress = () => this.get<{ points: ProgressPoint[] }>("/v1/progress");
   dispute = (turnId: string, reason: DisputeReason, note?: string) =>
     this.send("POST", "/v1/disputes", { turn_id: turnId, reason, ...(note ? { note } : {}) });
+  rateLesson = (id: string, helpful: boolean) =>
+    this.send<{ session_id: string; helpful: boolean }>("PUT", `/v1/sessions/${id}/rating`, { helpful });
   correctionFeedback = (turnId: string, idx: number, helpful: boolean) =>
     this.send("POST", `/v1/turns/${turnId}/corrections/${idx}/feedback`, { helpful });
   memory = () => this.get<MemoryView>("/v1/me/memory");

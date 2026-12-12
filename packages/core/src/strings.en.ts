@@ -177,6 +177,13 @@ export const en = {
     unscored: "{{count}} answers are still being scored.",
     failed: "{{count}} answers couldn't be scored.",
     placementResult: "Your level: {{cefr}}",
+    rateTitle: "Was this lesson helpful?",
+    rateSub: "Your answer helps us make the tutor better.",
+    rateYes: "Yes, it helped",
+    rateNo: "Not really",
+    ratedYes: "Glad it helped. Thanks for telling us.",
+    ratedNo: "Thanks for telling us. We'll use it to improve.",
+    rateChange: "Change answer",
   },
   history: {
     title: "History",

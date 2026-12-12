@@ -343,7 +343,17 @@ export class SessionsService {
       [sessionId],
     );
     if (!r) return { status: s.status === "ended" ? "pending" : s.status, report: null };
-    return { status: r.status, report_version: r.report_version, report: r.body };
+    const rating = await one<{ helpful: boolean }>(
+      this.d.db,
+      "select helpful from session_ratings where session_id = $1",
+      [sessionId],
+    );
+    return {
+      status: r.status,
+      report_version: r.report_version,
+      report: r.body,
+      rating: rating?.helpful ?? null,
+    };
   }
 
   // ---- Agent (/internal) ------------------------------------------------------------------
