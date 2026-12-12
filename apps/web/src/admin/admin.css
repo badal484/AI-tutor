@@ -366,3 +366,23 @@ audio.block {
   padding-left: 1.1rem;
   color: var(--danger);
 }
+
+.finding-turns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.finding-turns li {
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  line-height: 1.55;
+}
+.finding-turns li.flagged {
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface-2));
+}

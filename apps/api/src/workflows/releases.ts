@@ -1,13 +1,25 @@
+import { runNightlyEval } from "../modules/evals/nightly.js";
 import { GateService } from "../modules/releases/gate.js";
 import { runCanaryGuard } from "../modules/releases/guard.js";
 import type { JobInput, WorkflowDef } from "../platform/jobs.js";
 import type { WorkflowDeps } from "./deps.js";
 
 const hourKey = (d: Date) => d.toISOString().slice(0, 13);
+const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The release loop's scheduled jobs (LLD release loop and canary guard). */
 export function releaseWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
   return [
+    {
+      // 02:00 IST: grade a 5% sample of yesterday's consented lessons against the tutor checklist.
+      name: "nightly_eval",
+      idemKey: () => dayKey(d.now()),
+      retries: 2,
+      timeoutSeconds: 3 * 3600,
+      concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
+      crons: ["30 20 * * *"],
+      run: () => runNightlyEval({ db: d.db, llm: d.evaluator ?? null, usage: d.usage, now: d.now }),
+    },
     {
       // Every hour at :05: compare each canary with stable, roll back on a breach, promote after 7 clean days.
       name: "canary_guard",

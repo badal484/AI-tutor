@@ -86,6 +86,12 @@ export const workflowFailures = new Counter({
   registers: [registry],
 });
 
+export const evalFindings = new Counter({
+  name: "eval_findings_total",
+  help: "Nightly evaluator checks on sampled lessons, by check and result",
+  labelNames: ["check", "passed", "variant"] as const,
+  registers: [registry],
+});
 export const releaseGuardActions = new Counter({
   name: "release_guard_actions_total",
   help: "Releases the hourly canary guard rolled back or promoted",

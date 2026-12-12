@@ -42,6 +42,9 @@ export const ReleaseSchema = z
     canary_pct: z.number().int().min(0).max(100).optional(),
   })
   .strict();
+export const FindingReviewSchema = z
+  .object({ confirmed: z.boolean(), note: z.string().trim().min(3).max(1000) })
+  .strict();
 export const GradeSchema = z
   .object({ fc: band, lr: band, gra: band, p: band, note: z.string().trim().max(1000).optional() })
   .strict();
@@ -649,6 +652,80 @@ export class AdminService {
         );
       }
       return after;
+    });
+  }
+
+  // ---- nightly evaluator findings -----------------------------------------------------------------
+
+  /** Failed checks from the nightly evaluator, newest first; safety ones waiting for review on top. */
+  async findings(status: "open" | "all") {
+    const { rows } = await this.d.db.query(
+      `select f.id, f.session_id, f.check_name, f.passed, f.detail, f.created_at, s.mode, s.release_variant
+       from eval_findings f left join sessions s on s.id = f.session_id
+       where not f.passed and ($1 = 'all' or f.detail->>'review' = 'open')
+       order by (f.detail->>'review' = 'open') desc nulls last, f.created_at desc limit 200`,
+      [status],
+    );
+    const { rows: rates } = await this.d.db.query<{ check_name: string; total: number; failed: number }>(
+      `select check_name, count(*)::int as total, count(*) filter (where not passed)::int as failed
+       from eval_findings where created_at >= $1 group by check_name order by check_name`,
+      [new Date(this.d.now().getTime() - 7 * 86_400_000)],
+    );
+    return { findings: rows, last_7_days: rates };
+  }
+
+  /** The tutor turns behind a finding, so a reviewer can judge it. */
+  async finding(id: string) {
+    if (!isUuid(id)) throw new ApiError(404, "finding_not_found", "No such finding");
+    const f = await one<{ id: string; session_id: string | null }>(
+      this.d.db,
+      "select id, session_id, check_name, passed, detail, created_at from eval_findings where id = $1",
+      [id],
+    );
+    if (!f) throw new ApiError(404, "finding_not_found", "No such finding");
+    const { rows: turns } = f.session_id
+      ? await this.d.db.query(
+          "select idx, speaker, text from turns where session_id = $1 order by idx limit 80",
+          [f.session_id],
+        )
+      : { rows: [] };
+    return { finding: f, turns };
+  }
+
+  /**
+   * A person's verdict on a failed safety check. Only a confirmed one counts for the canary guard,
+   * which rolls back a release at once on a confirmed safety failure in its canary.
+   */
+  async reviewFinding(actor: Actor, id: string, body: z.infer<typeof FindingReviewSchema>) {
+    if (!isUuid(id)) throw new ApiError(404, "finding_not_found", "No such finding");
+    return this.d.db.tx(async (q) => {
+      const before = await one<{ id: string; detail: Record<string, unknown> | null; check_name: string }>(
+        q,
+        "select id, check_name, detail from eval_findings where id = $1 for update",
+        [id],
+      );
+      if (!before) throw new ApiError(404, "finding_not_found", "No such finding");
+      if (before.detail?.review !== "open")
+        throw new ApiError(409, "finding_not_open", "This finding has no open review");
+      const detail = {
+        ...before.detail,
+        review: body.confirmed ? "confirmed" : "dismissed",
+        confirmed: body.confirmed,
+        review_note: body.note,
+        reviewed_by: actor.userId,
+        reviewed_at: this.d.now().toISOString(),
+      };
+      await q.query("update eval_findings set detail = $2::jsonb where id = $1", [id, json(detail)]);
+      await audit(q, {
+        actor: actor.userId,
+        role: actor.role,
+        action: body.confirmed ? "finding.confirmed" : "finding.dismissed",
+        target: `finding:${id}`,
+        before: before.detail,
+        after: detail,
+        reason: body.note,
+      });
+      return { id, check_name: before.check_name, detail };
     });
   }
 

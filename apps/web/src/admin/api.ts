@@ -92,6 +92,34 @@ export interface Dispute {
   turn_text: string | null;
   question_text: string | null;
 }
+export interface Finding {
+  id: string;
+  session_id: string | null;
+  check_name: string;
+  passed: boolean;
+  detail: {
+    note?: string;
+    turns?: number[];
+    mode?: string;
+    release_variant?: string | null;
+    review?: "open" | "confirmed" | "dismissed";
+    review_note?: string;
+  } | null;
+  created_at: string;
+  mode?: string | null;
+  release_variant?: string | null;
+}
+export interface FindingRate {
+  check_name: string;
+  total: number;
+  failed: number;
+}
+export interface FindingTurn {
+  idx: number;
+  speaker: "student" | "tutor";
+  text: string;
+}
+
 export type ReleaseKind = "prompt" | "config" | "calibration" | "policy";
 export interface Release {
   id: string;
@@ -231,5 +259,11 @@ export class AdminApi {
     this.get<{ disputes: Dispute[] }>(`/disputes${q({ status })}`);
   resolveDispute = (id: string, b: { status: "upheld" | "rejected"; note: string }) =>
     this.send<Dispute>("POST", `/disputes/${encodeURIComponent(id)}/resolve`, b);
+  findings = (status: "open" | "all") =>
+    this.get<{ findings: Finding[]; last_7_days: FindingRate[] }>(`/findings${q({ status })}`);
+  finding = (id: string) =>
+    this.get<{ finding: Finding; turns: FindingTurn[] }>(`/findings/${encodeURIComponent(id)}`);
+  reviewFinding = (id: string, b: { confirmed: boolean; note: string }) =>
+    this.send<Finding>("POST", `/findings/${encodeURIComponent(id)}/review`, b);
   audit = (target?: string) => this.get<{ entries: AuditEntry[] }>(`/audit${q({ target })}`);
 }

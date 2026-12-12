@@ -46,6 +46,8 @@ const EnvSchema = z.object({
   // without GEMINI_API_KEY: facts are then not learned and the intro line is the template sentence.
   MEMORY_LLM_MODEL: z.string().default("gemini-2.5-flash-lite"),
   PLAN_LLM_MODEL: z.string().default("gemini-2.5-flash"),
+  /** The nightly evaluator that grades a sample of yesterday's lessons against the tutor checklist. */
+  EVAL_LLM_MODEL: z.string().default("gemini-2.5-flash"),
   OPENAI_API_KEY: optionalString,
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
 

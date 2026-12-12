@@ -126,40 +126,41 @@ then runs the lesson:
 All keys come from environment variables (`apps/api/.env` locally, the host's secret settings in
 production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 
-| Setting                                                                                                         | What it's for                                              | Needed for                  |
-| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------- |
-| `DEEPGRAM_API_KEY`                                                                                              | Deepgram speech to text, Nova-3 pre-recorded               | scoring                     |
-| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`                                                                       | Azure AI Speech, Pronunciation Assessment                  | scoring                     |
-| `GEMINI_API_KEY`                                                                                                | Gemini rubric scoring and the answer-relevance check       | scoring                     |
-| `MEMORY_LLM_MODEL`, `PLAN_LLM_MODEL`                                                                            | Gemini models for remembered facts and plan wording        | optional (have defaults)    |
-| `OPENAI_API_KEY`                                                                                                | OpenAI as the rubric fallback                              | optional                    |
-| `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`                                                                 | private audio storage on ImageKit                          | `STORAGE_PROVIDER=imagekit` |
-| `ADMIN_TOKEN`                                                                                                   | the founder: list, score and delete answers                | pilot                       |
-| `RECORDER_TOKEN`                                                                                                | the recording page                                         | pilot                       |
-| `GRADER_TOKENS`                                                                                                 | one code per trainer, `trainer_a:code,trainer_b:code`      | pilot                       |
-| `DATABASE_URL`                                                                                                  | Supabase Postgres connection string                        | production                  |
-| `SUPABASE_URL`                                                                                                  | Supabase project URL; sign-in tokens are checked here      | learner API                 |
-| `SUPABASE_JWT_SECRET`                                                                                           | only for projects still on the shared JWT secret           | optional                    |
-| `INTERNAL_SERVICE_SECRET`                                                                                       | shared by the API and the voice agent, 32+ characters      | live sessions               |
-| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                                                          | LiveKit Cloud rooms, tokens and webhooks                   | live sessions               |
-| `HATCHET_CLIENT_TOKEN`                                                                                          | Hatchet Cloud for background jobs                          | `JOB_RUNNER=hatchet`        |
-| `RESEND_API_KEY`, `EMAIL_FROM`                                                                                  | emails (export ready, report ready)                        | optional                    |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES`                                                   | Stripe Checkout, the customer portal, webhooks and refunds | web payments                |
-| `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_ROOT_CERTS`, `APPLE_PRODUCTS` | App Store purchases and Server Notifications V2            | iPhone payments             |
-| `GOOGLE_PLAY_PACKAGE`, `GOOGLE_PLAY_SERVICE_ACCOUNT`, `GOOGLE_PLAY_PRODUCTS`                                    | Google Play purchases, refunds and status checks           | Android payments            |
-| `GOOGLE_PUBSUB_AUDIENCE`, `GOOGLE_PUBSUB_SERVICE_ACCOUNT`                                                       | checking Play's real-time notifications                    | Android payments            |
-| `API_BASE_URL` (agent)                                                                                          | where the agent reaches the API's `/internal` routes       | live sessions               |
-| `DEEPGRAM_API_KEY` (agent)                                                                                      | Flux and Nova-3 live speech to text, Aura-2 voices         | live sessions               |
-| `GOOGLE_API_KEY` (agent)                                                                                        | Gemini replies and the Gemini fallback voice               | live sessions               |
-| `OPENAI_API_KEY` (agent)                                                                                        | the fallback LLM when Gemini is slow or down               | optional                    |
-| `METRICS_TOKEN`, `METRICS_PORT`                                                                                 | the scrape token for `/metrics`; the worker's metrics port | monitoring                  |
-| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` (API, worker and agent)                                    | error reports to Sentry, with personal data stripped       | optional                    |
-| `OPS_ALERT_EMAIL` (worker)                                                                                      | canary rollback and promotion notices                      | optional                    |
-| `OTLP_TRACES_URL`, `OTLP_TRACES_HEADERS` (API, worker and agent)                                                | traces to Grafana Tempo (or any OTLP/HTTP backend)         | optional                    |
-| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (API, worker and agent)                       | LLM call spans to Langfuse; deleted with the learner       | optional                    |
-| `POSTHOG_API_KEY`, `POSTHOG_HOST` (API and worker)                                                              | product events to PostHog (US host by default)             | optional                    |
-| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST` (worker)                                   | deleting a learner's PostHog person when the account goes  | with PostHog                |
-| `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                                                                           | the region's agent pool; a regional Deepgram host          | optional                    |
+| Setting                                                                                                         | What it's for                                                | Needed for                  |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------- |
+| `DEEPGRAM_API_KEY`                                                                                              | Deepgram speech to text, Nova-3 pre-recorded                 | scoring                     |
+| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`                                                                       | Azure AI Speech, Pronunciation Assessment                    | scoring                     |
+| `GEMINI_API_KEY`                                                                                                | Gemini rubric scoring and the answer-relevance check         | scoring                     |
+| `MEMORY_LLM_MODEL`, `PLAN_LLM_MODEL`                                                                            | Gemini models for remembered facts and plan wording          | optional (have defaults)    |
+| `OPENAI_API_KEY`                                                                                                | OpenAI as the rubric fallback                                | optional                    |
+| `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`                                                                 | private audio storage on ImageKit                            | `STORAGE_PROVIDER=imagekit` |
+| `ADMIN_TOKEN`                                                                                                   | the founder: list, score and delete answers                  | pilot                       |
+| `RECORDER_TOKEN`                                                                                                | the recording page                                           | pilot                       |
+| `GRADER_TOKENS`                                                                                                 | one code per trainer, `trainer_a:code,trainer_b:code`        | pilot                       |
+| `DATABASE_URL`                                                                                                  | Supabase Postgres connection string                          | production                  |
+| `SUPABASE_URL`                                                                                                  | Supabase project URL; sign-in tokens are checked here        | learner API                 |
+| `SUPABASE_JWT_SECRET`                                                                                           | only for projects still on the shared JWT secret             | optional                    |
+| `INTERNAL_SERVICE_SECRET`                                                                                       | shared by the API and the voice agent, 32+ characters        | live sessions               |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                                                          | LiveKit Cloud rooms, tokens and webhooks                     | live sessions               |
+| `HATCHET_CLIENT_TOKEN`                                                                                          | Hatchet Cloud for background jobs                            | `JOB_RUNNER=hatchet`        |
+| `RESEND_API_KEY`, `EMAIL_FROM`                                                                                  | emails (export ready, report ready)                          | optional                    |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES`                                                   | Stripe Checkout, the customer portal, webhooks and refunds   | web payments                |
+| `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_ROOT_CERTS`, `APPLE_PRODUCTS` | App Store purchases and Server Notifications V2              | iPhone payments             |
+| `GOOGLE_PLAY_PACKAGE`, `GOOGLE_PLAY_SERVICE_ACCOUNT`, `GOOGLE_PLAY_PRODUCTS`                                    | Google Play purchases, refunds and status checks             | Android payments            |
+| `GOOGLE_PUBSUB_AUDIENCE`, `GOOGLE_PUBSUB_SERVICE_ACCOUNT`                                                       | checking Play's real-time notifications                      | Android payments            |
+| `API_BASE_URL` (agent)                                                                                          | where the agent reaches the API's `/internal` routes         | live sessions               |
+| `DEEPGRAM_API_KEY` (agent)                                                                                      | Flux and Nova-3 live speech to text, Aura-2 voices           | live sessions               |
+| `GOOGLE_API_KEY` (agent)                                                                                        | Gemini replies and the Gemini fallback voice                 | live sessions               |
+| `OPENAI_API_KEY` (agent)                                                                                        | the fallback LLM when Gemini is slow or down                 | optional                    |
+| `METRICS_TOKEN`, `METRICS_PORT`                                                                                 | the scrape token for `/metrics`; the worker's metrics port   | monitoring                  |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` (API, worker and agent)                                    | error reports to Sentry, with personal data stripped         | optional                    |
+| `OPS_ALERT_EMAIL` (worker)                                                                                      | canary rollback and promotion notices                        | optional                    |
+| `EVAL_LLM_MODEL` (worker)                                                                                       | the nightly evaluator's Gemini model (uses `GOOGLE_API_KEY`) | optional                    |
+| `OTLP_TRACES_URL`, `OTLP_TRACES_HEADERS` (API, worker and agent)                                                | traces to Grafana Tempo (or any OTLP/HTTP backend)           | optional                    |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (API, worker and agent)                       | LLM call spans to Langfuse; deleted with the learner         | optional                    |
+| `POSTHOG_API_KEY`, `POSTHOG_HOST` (API and worker)                                                              | product events to PostHog (US host by default)               | optional                    |
+| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST` (worker)                                   | deleting a learner's PostHog person when the account goes    | with PostHog                |
+| `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                                                                           | the region's agent pool; a regional Deepgram host            | optional                    |
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
 falls back silently.
@@ -381,6 +382,16 @@ writes the reason to the audit log and emails `OPS_ALERT_EMAIL`; after 7 clean d
 lessons the release is promoted and becomes the stable config. The thresholds are in
 `apps/api/src/modules/releases/guard.ts`. Learners rate a finished lesson with
 `PUT /v1/sessions/:id/rating` (`{"helpful": true}`).
+
+Every night at 02:00 IST the `nightly_eval` job reads 5% of yesterday's finished lessons (at most 400,
+only from learners who allowed model improvement) and has an evaluator model check each tutor reply
+against the rules: short turns, honest about being an AI, on task, one correction at a time, the
+learner's chosen English kept, the mode's rules, and safety. Results go to `eval_findings` and the
+`eval_findings_total` metric by release variant, so a canary that drifts shows up the next morning. A
+failed safety check waits on the admin console's Findings page, where an admin reads the lesson and
+confirms or dismisses it; only a confirmed one counts for the canary guard's safety rollback.
+`EVAL_LLM_MODEL` picks the evaluator (default `gemini-2.5-flash`), and without `GOOGLE_API_KEY` the
+job does nothing.
 
 **Traces.** The API, the worker and the agent write OpenTelemetry spans and send them when
 `OTLP_TRACES_URL` (Grafana Tempo) or the Langfuse keys are set; without either, tracing costs nothing.
