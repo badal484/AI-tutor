@@ -439,6 +439,7 @@ export function createSampleWorld(opts: { me?: (m: Me) => Me } = {}) {
     }
   }
 
+  const ratings = new Map<string, boolean>();
   // Routes with an id in the path: the fake server matches exact paths, so wrap its fetcher.
   const fetcher: typeof fetch = async (input, init) => {
     const u = new URL(String(input));
@@ -460,7 +461,13 @@ export function createSampleWorld(opts: { me?: (m: Me) => Me } = {}) {
         status: "ready",
         report_version: 1,
         report: report(s.id, s.mode, bands[s.id] ?? 6),
+        rating: ratings.get(s.id) ?? null,
       });
+    }
+    if (method === "PUT" && (m = u.pathname.match(/^\/v1\/sessions\/(s\d+)\/rating$/))) {
+      const helpful = (JSON.parse(String(init?.body)) as { helpful: boolean }).helpful;
+      ratings.set(m[1]!, helpful);
+      return json(200, { session_id: m[1], helpful });
     }
     if (method === "GET" && /^\/v1\/sessions\/s\d+\/turns\/\d+\/audio$/.test(u.pathname))
       return json(200, { url: silentWav() });
