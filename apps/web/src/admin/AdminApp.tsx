@@ -12,6 +12,7 @@ import { Config } from "./pages/Config.js";
 import { Costs } from "./pages/Costs.js";
 import { Disputes } from "./pages/Disputes.js";
 import { Grading } from "./pages/Grading.js";
+import { Findings } from "./pages/Findings.js";
 import { Releases } from "./pages/Releases.js";
 import { UserPage, Users } from "./pages/Users.js";
 import "./admin.css";
@@ -34,6 +35,7 @@ export const NAV: { to: string; label: string; icon: IconName; roles: Role[] }[]
   { to: "grading", label: "Grading", icon: "edit", roles: ["grader", "admin"] },
   { to: "disputes", label: "Disputes", icon: "flag", roles: ["admin"] },
   { to: "releases", label: "Releases", icon: "sparkle", roles: ["admin"] },
+  { to: "findings", label: "Findings", icon: "target", roles: ["admin"] },
   { to: "config", label: "Settings", icon: "compass", roles: ["admin"] },
   { to: "costs", label: "Costs", icon: "chart", roles: ["admin"] },
   { to: "audit", label: "Audit log", icon: "shield", roles: ["admin"] },
@@ -128,6 +130,7 @@ function StaffGate({ api }: { api: AdminApi }) {
           {allowed(me.role, "grading") && <Route path="grading" element={<Grading />} />}
           {allowed(me.role, "disputes") && <Route path="disputes" element={<Disputes />} />}
           {allowed(me.role, "releases") && <Route path="releases" element={<Releases />} />}
+          {allowed(me.role, "findings") && <Route path="findings" element={<Findings />} />}
           {allowed(me.role, "config") && <Route path="config" element={<Config />} />}
           {allowed(me.role, "costs") && <Route path="costs" element={<Costs />} />}
           {allowed(me.role, "audit") && <Route path="audit" element={<Audit />} />}

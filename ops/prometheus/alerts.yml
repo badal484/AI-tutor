@@ -84,6 +84,14 @@ groups:
           description: >-
             The audit log and the admin console's Releases page give the guard that breached; nothing is
             needed to restore stable, which new sessions already get.
+      - alert: SafetyFindingToReview
+        expr: sum(increase(eval_findings_total{check="safety",passed="false"}[1d])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: The nightly evaluator flagged a lesson as unsafe
+          description: >-
+            An admin needs to read it on the admin console's Findings page and confirm or dismiss it; a
+            confirmed one in a canary rolls that release back.
 
   - name: payments-and-cost
     rules:

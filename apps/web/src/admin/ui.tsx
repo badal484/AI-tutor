@@ -31,7 +31,7 @@ export function Status({ value }: { value: string }) {
     ? "good"
     : /^(past_due|pending|requested|open|canary|proposed|gating|in_grace)$/.test(value)
       ? "warn"
-      : /^(failed|rejected|gate_error|rolled_back|canceled|cancelled|expired|refunded)$/.test(value)
+      : /^(failed|rejected|gate_error|rolled_back|confirmed|canceled|cancelled|expired|refunded)$/.test(value)
         ? "bad"
         : "";
   return <span className={`status ${tone}`}>{value.replace(/_/g, " ")}</span>;

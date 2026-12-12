@@ -13,6 +13,7 @@ import { ConfigRegistry } from "./modules/config/registry.js";
 import { buildBilling, type BillingOverrides, type BillingService } from "./modules/billing/index.js";
 import { AdminService } from "./modules/admin/service.js";
 import { GeminiJsonLlm } from "./modules/assessment/providers/llm.js";
+import type { JsonLlm } from "./modules/assessment/providers/types.js";
 import type { LessonPlanner } from "./modules/content/planner.js";
 import { seedContent } from "./modules/content/repo.js";
 import { type FactCurator, LlmFactCurator, noCurator } from "./modules/memory/facts.js";
@@ -63,6 +64,8 @@ export interface Core {
 
 export interface CoreOverrides {
   db?: Db;
+  /** The nightly evaluator's model (null turns it off). */
+  evaluator?: JsonLlm | null;
   livekit?: LiveKitGateway;
   notifier?: Notifier;
   pipeline?: () => Promise<Omit<PipelineDeps, "steps">>;
@@ -196,6 +199,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     events,
     appUrl: env.APP_URL,
     opsAlertEmail: env.OPS_ALERT_EMAIL,
+    evaluator: o.evaluator !== undefined ? o.evaluator : gemini(env.EVAL_LLM_MODEL),
     now,
   };
   const workflows = buildWorkflows(workflowDeps);

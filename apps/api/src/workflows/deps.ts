@@ -1,6 +1,7 @@
 import type { Db, Queryable } from "../db/db.js";
 import type { PublishedAgreement } from "../modules/assessment/aggregate.js";
 import type { PipelineDeps } from "../modules/assessment/pipeline.js";
+import type { JsonLlm } from "../modules/assessment/providers/types.js";
 import type { LessonPlanner } from "../modules/content/planner.js";
 import type { StorageProvider } from "../modules/storage/types.js";
 import type { Notifier } from "../modules/notifications/notifier.js";
@@ -68,6 +69,8 @@ export interface WorkflowDeps {
   /** Product events, whose PostHog person is deleted with the learner. */
   events?: ProductEvents;
   appUrl: string;
+  /** The nightly evaluator's model; none without GEMINI_API_KEY, and the job then does nothing. */
+  evaluator?: JsonLlm | null;
   /** Rollback and promotion notices from the canary guard (OPS_ALERT_EMAIL). */
   opsAlertEmail?: string;
   now: () => Date;

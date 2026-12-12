@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Db } from "../db/db.js";
 import {
   ConfigPutSchema,
+  FindingReviewSchema,
   GradeSchema,
   GrantSchema,
   RefundSchema,
@@ -160,6 +161,28 @@ export function adminRouter(d: AdminDeps): Router {
         .strict()
         .parse(req.body ?? {});
       res.json(await d.admin.rollbackRelease(req.user!, param(req, "id"), b.reason));
+    }),
+  );
+
+  // Nightly evaluator findings
+  r.get(
+    "/findings",
+    admin,
+    route(async (req, res) => {
+      const q = z.object({ status: z.enum(["open", "all"]).default("open") }).parse(req.query);
+      res.json(await d.admin.findings(q.status));
+    }),
+  );
+  r.get(
+    "/findings/:id",
+    admin,
+    route(async (req, res) => void res.json(await d.admin.finding(param(req, "id")))),
+  );
+  r.post(
+    "/findings/:id/review",
+    admin,
+    route(async (req, res) => {
+      res.json(await d.admin.reviewFinding(req.user!, param(req, "id"), FindingReviewSchema.parse(req.body)));
     }),
   );
 

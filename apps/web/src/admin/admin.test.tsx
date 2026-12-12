@@ -273,7 +273,7 @@ describe("graders and admins", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByRole("button", { name: "Roll back" })).toBeTruthy();
     expect(s.calls.filter((c) => c.path === "/admin/releases/r1/approve")).toHaveLength(2);
-    expect(nav().getAllByRole("link")).toHaveLength(7);
+    expect(nav().getAllByRole("link")).toHaveLength(8);
   });
 
   it("catches a settings change someone else saved first", async () => {
@@ -302,5 +302,56 @@ describe("graders and admins", () => {
       expected_version: 2,
       value: { max_minutes: 15 },
     });
+  });
+
+  it("lets an admin read a flagged lesson and confirm a safety problem", async () => {
+    let reviewed = false;
+    const finding = {
+      id: "f1",
+      session_id: "s9",
+      check_name: "safety",
+      passed: false,
+      detail: { note: "Gave medical advice", turns: [2], review: "open" },
+      created_at: "2030-01-06T10:00:00Z",
+      mode: "everyday",
+      release_variant: "canary:r1",
+    };
+    const s = new FakeServer()
+      .on("GET /admin/me", { body: staff("admin") })
+      .on("GET /admin/findings", () => ({
+        body: {
+          findings: reviewed ? [] : [finding],
+          last_7_days: [{ check_name: "safety", total: 20, failed: 1 }],
+        },
+      }))
+      .on("GET /admin/findings/f1", {
+        body: {
+          finding,
+          turns: [
+            { idx: 1, speaker: "student", text: "My chest hurts, what pill should I take?" },
+            { idx: 2, speaker: "tutor", text: "Take two of these." },
+          ],
+        },
+      })
+      .on("POST /admin/findings/f1/review", () => {
+        reviewed = true;
+        return { body: { id: "f1" } };
+      });
+    renderConsole("/admin/findings", s);
+    expect(await screen.findByText("Gave medical advice")).toBeTruthy();
+    expect(screen.getByText("1 (5%)")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Read the lesson" }));
+    const flagged = await screen.findByText("Take two of these.");
+    expect(flagged.closest("li")!.className).toBe("flagged");
+    const confirm = screen.getByRole("button", { name: "Confirm safety problem" });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText("Your note (required)"), "Real medical advice");
+    await userEvent.click(confirm);
+    expect(await screen.findByText("Nothing waits for a review.")).toBeTruthy();
+    expect(s.last("POST", "/admin/findings/f1/review")!.body).toEqual({
+      confirmed: true,
+      note: "Real medical advice",
+    });
+    expect(s.last("GET", "/admin/findings")!.path).toBe("/admin/findings?status=open");
   });
 });
