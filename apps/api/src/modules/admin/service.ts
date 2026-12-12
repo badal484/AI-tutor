@@ -37,15 +37,15 @@ export const ReleaseSchema = z
   .object({
     kind: z.enum(["prompt", "config", "calibration", "policy"]),
     target: z.string().trim().min(1).max(120),
-    from_version: z.string().trim().min(1).max(80),
-    to_version: z.string().trim().min(1).max(80),
+    from_version: z.string().trim().min(1).max(200),
+    to_version: z.string().trim().min(1).max(200),
     rationale: z.string().trim().min(3).max(2000),
     canary_pct: z.number().int().min(0).max(100).optional(),
   })
   .strict();
 export const DraftSubmitSchema = z
   .object({
-    to_version: z.string().trim().min(1).max(80),
+    to_version: z.string().trim().min(1).max(200),
     rationale: z.string().trim().min(3).max(2000).optional(),
     canary_pct: z.number().int().min(0).max(100).optional(),
   })
@@ -570,6 +570,7 @@ export class AdminService {
       `select i.id, i.kind, i.payload, i.accent_group
        from eval_items i
        where not exists (select 1 from human_labels h where h.item_id = i.id and h.grader_id = $1)
+         and (i.user_id is null or (select c.granted from consents c where c.user_id = i.user_id and c.kind = 'model_improvement' order by c.created_at desc limit 1))
        order by (select count(*) from human_labels h where h.item_id = i.id), i.created_at
        limit 1`,
       [graderId],
@@ -577,7 +578,9 @@ export class AdminService {
     if (!item) return { item: null };
     const remaining = await one<{ n: number }>(
       this.d.db,
-      "select count(*)::int as n from eval_items i where not exists (select 1 from human_labels h where h.item_id = i.id and h.grader_id = $1)",
+      `select count(*)::int as n from eval_items i
+       where not exists (select 1 from human_labels h where h.item_id = i.id and h.grader_id = $1)
+         and (i.user_id is null or (select c.granted from consents c where c.user_id = i.user_id and c.kind = 'model_improvement' order by c.created_at desc limit 1))`,
       [graderId],
     );
     const p = item.payload;

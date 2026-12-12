@@ -180,6 +180,15 @@ describe("shadow scoring", () => {
     await sampleForAudit(tc.core, turn, "r1", 1);
     const items = await tc.core.db.query("select source from eval_items where turn_id = $1", [turn.id]);
     expect(items.rows).toEqual([{ source: "audit" }]);
+    // Withdrawing the consent takes the sample (and any grades on it) away from graders and the guard.
+    await request(tc.app)
+      .post("/v1/me/consents")
+      .set(l.auth)
+      .send({ kind: "model_improvement", granted: false, policy_version: "2026-12" })
+      .expect(201);
+    await tc.settle();
+    const left = await tc.core.db.query("select 1 from eval_items where user_id = $1", [l.id]);
+    expect(left.rows).toHaveLength(0);
   });
 });
 

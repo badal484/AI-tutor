@@ -100,8 +100,16 @@ export class UsersService {
 
   /** First authenticated call creates the user's row (the Supabase auth user id is our user id). */
   async ensure(userId: string, email: string | null): Promise<UserRow> {
+    // A deleted (or deleting) account stays as delete_user left it: no email or profile comes back.
+    const gone = await one<{ deleted_at: Date | null }>(
+      this.db,
+      "select deleted_at from users where id = $1",
+      [userId],
+    );
+    if (gone?.deleted_at) throw new ApiError(410, "account_deleted", "This account is being deleted");
     await this.db.query(
-      `insert into users (id, email) values ($1, $2) on conflict (id) do update set email = coalesce(excluded.email, users.email)`,
+      `insert into users (id, email) values ($1, $2)
+       on conflict (id) do update set email = coalesce(excluded.email, users.email) where users.deleted_at is null`,
       [userId, email],
     );
     await this.db.query("insert into learner_profiles (user_id) values ($1) on conflict do nothing", [

@@ -7,7 +7,7 @@ import {
   type ProductEvent,
   type ProductEvents,
 } from "../src/platform/analytics.js";
-import type { OutboxRow } from "../src/platform/outbox.js";
+import { emit, type OutboxRow } from "../src/platform/outbox.js";
 import { adultLearner, agentToken, makeCore, type TestCore } from "./core-helpers.js";
 import { toneWav } from "./helpers.js";
 
@@ -152,6 +152,20 @@ describe("PostHog", () => {
     expect((sent[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer phx_p");
   });
 
+  it("drops the learner's waiting events before deleting the person, and any that come later", async () => {
+    const ph = new PostHogEvents(
+      { apiKey: "k", host: "https://eu.i.posthog.com", personalApiKey: "phx_p", projectId: "42" },
+      fake((url) => (url.includes("distinct_id") ? ok({ results: [] }) : ok())),
+    );
+    ph.capture(ev(1));
+    await ph.deleteUser(UID);
+    ph.capture(ev(2));
+    await ph.flush();
+    expect(sent.map((s) => s.url)).toEqual([
+      `https://eu.posthog.com/api/projects/42/persons/?distinct_id=${shortHash(UID)}`,
+    ]);
+  });
+
   it("leaves the person when no personal key is set, and fails loudly when PostHog refuses", async () => {
     const quiet = new PostHogEvents(
       { apiKey: "k", host: "https://us.i.posthog.com" },
@@ -238,5 +252,14 @@ describe("events from a real lesson", () => {
     await request(tc.app).delete("/v1/me").set(learner.auth).send({ confirm: "DELETE" }).expect(202);
     await tc.settle();
     expect(rec.deleted).toEqual([learner.id]);
+    // A late event for the deleted learner is not sent, so it can't bring the PostHog person back.
+    const before = rec.events.length;
+    await emit(tc.core.db, "session.started", null, {
+      user_id: learner.id,
+      session_id: sid,
+      mode: "everyday",
+    });
+    await tc.settle();
+    expect(rec.events).toHaveLength(before);
   });
 });

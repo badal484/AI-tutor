@@ -63,7 +63,7 @@ describe("ImageKit storage", () => {
     expect(s.archiveFormat).toBe("m4a");
     const obj = await s.put("abc.m4a", Buffer.from("aac"), "audio/mp4");
     expect(obj).toEqual({
-      key: "/ai-tutor/pilot-audio/abc.m4a",
+      key: "abc.m4a",
       fileId: "file_123",
       bytes: 3,
       contentType: "audio/mp4",
@@ -74,6 +74,17 @@ describe("ImageKit storage", () => {
       isPrivateFile: true,
       overwriteFile: false,
     });
+  });
+
+  it("keeps the app's key, so a temporary recording still reads as one", async () => {
+    const { client, calls } = fakeClient();
+    const s = new ImageKitStorage("private_x", endpoint, "/ai-tutor/", fetch, client);
+    const obj = await s.put("tmp/u1/s1/0.m4a", Buffer.from("aac"), "audio/mp4");
+    expect(obj.key).toBe("tmp/u1/s1/0.m4a");
+    expect(calls.upload![0]).toMatchObject({ folder: "/ai-tutor/tmp/u1/s1", fileName: "0.m4a" });
+    expect(await s.signedUrl(obj, 60)).toBe(`${endpoint}/ai-tutor/tmp/u1/s1/0.m4a?ik-t=60&ik-s=sig`);
+    await s.delete(obj);
+    expect(calls.purge![0]).toEqual({ url: `${endpoint}/ai-tutor/tmp/u1/s1/0.m4a` });
   });
 
   it("gives short-lived signed URLs and reads through them", async () => {

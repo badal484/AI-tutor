@@ -62,7 +62,13 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
       if (await latestConsent(d.db, userId, kind)) return { skipped: "granted_again" };
       let deleted = 0;
       if (kind === "audio_storage") deleted = await deleteUserAudio(d, userId);
-      // model_improvement and marketing need no cleanup: sampling and sends read the current consent.
+      // Answers kept for graders (audit samples and disputes) leave with model_improvement, and their
+      // labels with them, so neither grading nor the shadow guard uses them again. Sampling and
+      // marketing sends read the current consent, so they need nothing more.
+      if (kind === "model_improvement") {
+        const r = await d.db.query("delete from eval_items where user_id = $1", [userId]);
+        deleted = r.rowCount;
+      }
       if (Number(i.pass ?? 1) === 1 && kind === "audio_storage") {
         await emit(
           d.db,

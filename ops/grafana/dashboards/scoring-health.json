@@ -491,7 +491,7 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "time_series",
-          "rawSql": "select date_trunc('day', created_at) as time, status as metric, count(*) as value\nfrom assessments\nwhere status in ('done', 'failed', 'pending') and $__timeFilter(created_at)\ngroup by 1, 2 order by 1"
+          "rawSql": "select date_trunc('day', created_at) as time, status as metric, count(*) as value\nfrom grafana_assessments\nwhere status in ('done', 'failed', 'pending') and $__timeFilter(created_at)\ngroup by 1, 2 order by 1"
         }
       ],
       "fieldConfig": {
@@ -598,7 +598,7 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "time_series",
-          "rawSql": "select date_trunc('day', created_at) as time, avg(duration_s) as \"average (s)\",\n       percentile_cont(0.95) within group (order by duration_s) as \"p95 (s)\"\nfrom assessments\nwhere status = 'done' and duration_s is not null and $__timeFilter(created_at)\ngroup by 1 order by 1"
+          "rawSql": "select date_trunc('day', created_at) as time, avg(duration_s) as \"average (s)\",\n       percentile_cont(0.95) within group (order by duration_s) as \"p95 (s)\"\nfrom grafana_assessments\nwhere status = 'done' and duration_s is not null and $__timeFilter(created_at)\ngroup by 1 order by 1"
         }
       ],
       "fieldConfig": {
@@ -652,7 +652,7 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "time_series",
-          "rawSql": "with c as (\n  select date_trunc('day', at) as day, sum(quantity * coalesce(unit_cost_usd, 0)) as cost\n  from usage_ledger where reason = 'score_answer' and $__timeFilter(at) group by 1),\nn as (\n  select date_trunc('day', created_at) as day, count(*) as n\n  from assessments where status = 'done' and $__timeFilter(created_at) group by 1)\nselect c.day as time, c.cost / nullif(n.n, 0) as \"USD per answer\"\nfrom c left join n on n.day = c.day order by 1"
+          "rawSql": "with c as (\n  select date_trunc('day', at) as day, sum(quantity * coalesce(unit_cost_usd, 0)) as cost\n  from usage_ledger where reason = 'score_answer' and $__timeFilter(at) group by 1),\nn as (\n  select date_trunc('day', created_at) as day, count(*) as n\n  from grafana_assessments where status = 'done' and $__timeFilter(created_at) group by 1)\nselect c.day as time, c.cost / nullif(n.n, 0) as \"USD per answer\"\nfrom c left join n on n.day = c.day order by 1"
         }
       ],
       "fieldConfig": {

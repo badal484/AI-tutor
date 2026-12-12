@@ -132,7 +132,11 @@ export class PostHogEvents implements ProductEvents {
     this.host = cfg.host.replace(/\/+$/, "");
   }
 
+  /** Learners deleted while this process ran: their events are dropped, never sent after the erasure. */
+  private readonly forgotten = new Set<string>();
+
   capture(e: ProductEvent): void {
+    if (this.forgotten.has(shortHash(e.userId))) return;
     this.queue.push({
       uuid: e.uuid,
       event: e.event,
@@ -171,6 +175,12 @@ export class PostHogEvents implements ProductEvents {
   }
 
   async deleteUser(userId: string): Promise<void> {
+    // Drop what is still waiting to go and let a batch already on its way land first, so nothing
+    // recreates the person after it is deleted.
+    const hash = shortHash(userId);
+    this.forgotten.add(hash);
+    this.queue = this.queue.filter((ev) => ev.distinct_id !== hash);
+    await this.sending;
     const { personalApiKey, projectId } = this.cfg;
     if (!personalApiKey || !projectId) {
       logger.warn("POSTHOG_PERSONAL_API_KEY or POSTHOG_PROJECT_ID is not set; the PostHog person stays");
@@ -181,7 +191,7 @@ export class PostHogEvents implements ProductEvents {
       "",
     );
     const auth = { authorization: `Bearer ${personalApiKey}` };
-    const id = encodeURIComponent(shortHash(userId));
+    const id = encodeURIComponent(hash);
     const res = await this.fetchImpl(`${base}/api/projects/${projectId}/persons/?distinct_id=${id}`, {
       headers: auth,
       signal: AbortSignal.timeout(15_000),

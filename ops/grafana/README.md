@@ -40,14 +40,25 @@ Then Dashboards > New > Import, and upload each JSON file.
 
 ## A read-only database role
 
-Grafana only needs these columns. Column grants keep transcripts, raw payment payloads and emails out
-of reach (run once as the database owner, with your own password):
+Grafana only needs these columns. Column grants and the `grafana_assessments` view keep transcripts,
+the quotes inside scores, lesson plans, graders' notes, raw payment payloads and emails out of reach
+(run once as the database owner, with your own password):
 
 ```sql
 create role grafana_ro login password '<choose one>';
 grant usage on schema public to grafana_ro;
-grant select on sessions, assessments, usage_ledger, cost_daily, releases, release_metrics,
-  eval_runs, eval_findings, human_labels, subscriptions, plans to grafana_ro;
+-- Scores without their text: only each criterion's band, never the quotes and corrections.
+create view grafana_assessments as
+  select id, turn_id, session_id, user_id, engine_version, status, duration_s, created_at,
+    case when jsonb_typeof(score->'criteria') = 'object' then
+      (select jsonb_object_agg(k, jsonb_build_object('band', v->'band')) from jsonb_each(score->'criteria') as e(k, v))
+    end as criteria
+  from assessments;
+grant select on grafana_assessments, usage_ledger, cost_daily, releases, release_metrics,
+  eval_runs, eval_findings, subscriptions, plans to grafana_ro;
+grant select (id, user_id, mode, lesson_id, status, end_reason, region, agent_name, device, release_variant,
+  engine_version, billable_s, cutoffs, started_at, ended_at, created_at, updated_at) on sessions to grafana_ro;
+grant select (id, item_id, grader_id, bands, created_at) on human_labels to grafana_ro;
 grant select (session_id, speaker, interrupted) on turns to grafana_ro;
 grant select (id, turn_id, user_id) on eval_items to grafana_ro;
 grant select (user_id, first_language) on learner_profiles to grafana_ro;

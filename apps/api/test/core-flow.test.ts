@@ -538,6 +538,14 @@ describe("privacy", () => {
     );
     expect(u!.email).toBeNull();
     expect(u!.deleted_at).not.toBeNull();
+    // Signing in again with the old token brings back neither the email nor a profile.
+    await request(tc.app).get("/v1/me").set(l.auth).expect(410);
+    const after = await one<{ email: string | null }>(tc.core.db, "select email from users where id = $1", [
+      l.id,
+    ]);
+    expect(after!.email).toBeNull();
+    const profiles = await tc.core.db.query("select 1 from learner_profiles where user_id = $1", [l.id]);
+    expect(profiles.rows).toHaveLength(0);
   });
 });
 
