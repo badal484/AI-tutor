@@ -3,6 +3,8 @@ import { NonRetryableError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { logger } from "../lib/logger.js";
 import { realSleep, type Sleep } from "../lib/retry.js";
+import { reportError } from "./errors.js";
+import { workflowFailures } from "./metrics.js";
 
 /** What every workflow input carries: the outbox row that started it, when one did. */
 export interface JobInput {
@@ -162,6 +164,8 @@ export class InlineQueue implements JobQueue {
         const final = attempt >= def.retries || err instanceof NonRetryableError;
         if (final) {
           logger.error({ err, workflow, input }, "workflow failed after retries");
+          workflowFailures.inc({ workflow });
+          reportError(err, { workflow, session_id: sessionOf(input) });
           this.history.push({ name: workflow, input, ok: false, error: (err as Error).message });
           return;
         }
@@ -171,4 +175,10 @@ export class InlineQueue implements JobQueue {
       }
     }
   }
+}
+
+/** The session a job is about, for the error report's tags (inputs carry it as session_id). */
+export function sessionOf(input: JobInput): string | undefined {
+  const v = (input as Record<string, unknown>).session_id;
+  return typeof v === "string" ? v : undefined;
 }

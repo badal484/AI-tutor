@@ -2,7 +2,9 @@ import { loadEnv } from "./config/env.js";
 import { buildContainer } from "./container.js";
 import { buildCore } from "./core.js";
 import { logger } from "./lib/logger.js";
+import { flushErrors, initErrorReporting, reportError } from "./platform/errors.js";
 import { startHatchetWorker } from "./platform/hatchet.js";
+import { serveMetrics, startDefaultMetrics } from "./platform/metrics.js";
 
 /**
  * The background worker (LLD deployment: one process next to the API). Runs the Hatchet worker with
@@ -17,6 +19,15 @@ if (!env.HATCHET_CLIENT_TOKEN) {
   logger.error("HATCHET_CLIENT_TOKEN is not set");
   process.exit(2);
 }
+startDefaultMetrics("worker");
+await initErrorReporting(env, "worker");
+process.on("unhandledRejection", (err) => {
+  logger.error({ err }, "unhandled rejection");
+  reportError(err, { kind: "unhandled_rejection" });
+});
+const metricsServer = env.METRICS_PORT
+  ? serveMetrics(env.METRICS_PORT, env.METRICS_TOKEN, env.NODE_ENV)
+  : null;
 const container = buildContainer(env);
 const core = await buildCore(env, container);
 const hatchet = await startHatchetWorker(core.db, core.workflows, {
@@ -30,10 +41,11 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
   process.on(sig, () => {
     logger.info({ sig }, "worker shutting down");
     stopDispatcher();
+    metricsServer?.close();
     void hatchet
       .stop()
       .catch(() => undefined)
-      .finally(() => void core.close().finally(() => process.exit(0)));
+      .finally(() => void Promise.all([core.close(), flushErrors()]).finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 20_000).unref();
   });
 }

@@ -38,6 +38,10 @@ class FakeApi {
     this.turns.push(structuredClone(t));
     return { created: true };
   }
+  signals: Record<string, unknown>[] = [];
+  async signal(sig: Record<string, unknown>) {
+    this.signals.push(sig);
+  }
   async uploadTurnAudio(idx: number) {
     this.audio.push(idx);
     return { audio_key: `a/${idx}`, audio_file_id: null };
@@ -332,6 +336,27 @@ describe("SessionController: LLM-led modes", () => {
     expect(flags[0]!.data).toMatchObject({ mistake_key: "article_missing", question_id: "c1" }); // the answer it was in
     const tutor = t.api.turns.filter((x) => x.speaker === "tutor");
     expect(tutor.at(-1)?.text).toContain("Do you like music?");
+  });
+
+  it("signals a cut-off when the learner had only paused and talks over the tutor, and not otherwise", async () => {
+    const t = await setup(coach);
+    t.tutorDone("Hello! What do you do?");
+    expect(await t.speak("I am a teacher")).toBe("llm");
+    // The tutor starts after a short pause; the learner carries on 800 ms after they stopped.
+    t.s.advance(800);
+    t.c.onUserSpeech(true, t.s.now());
+    t.c.onTutorTurn("Nice. Do you", true);
+    expect(t.api.signals).toEqual([{ kind: "turn_cutoff", cefr: "B1" }]);
+    t.s.advance(2000);
+    t.c.onUserSpeech(false, t.s.now());
+    await t.c.onStudentTurn("at a primary school");
+    // A learner who interrupts after a long silence is answering, not being cut off.
+    t.s.advance(4000);
+    t.c.onUserSpeech(true, t.s.now());
+    t.c.onTutorTurn("That sounds rewarding.", true);
+    // A tutor turn that nobody talked over is never a cut-off.
+    t.tutorDone("Do you like music?");
+    expect(t.api.signals).toHaveLength(1);
   });
 
   it("prepares the instruction from the interim transcript so the eager draft can be kept", async () => {

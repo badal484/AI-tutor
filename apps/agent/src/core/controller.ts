@@ -36,6 +36,9 @@ export interface Summarizer {
   summarize(prompt: string): Promise<string>;
 }
 
+/** A learner who starts again within this long of stopping had only paused (LLD tutor_turn_cutoff_total). */
+export const CUTOFF_GAP_MS = 1500;
+
 export interface ControllerDeps {
   api: TutorApi;
   writer: TurnWriter;
@@ -83,6 +86,9 @@ export class SessionController {
   private collectedMeta: AnswerMeta | null = null;
   private speechStart: number | null = null;
   private speechEnd: number | null = null;
+  /** When the learner last stopped talking, and how long they paused before they last started again. */
+  private lastQuietAt: number | null = null;
+  private lastResumeGapMs: number | null = null;
   private pendingEnd: EndReason | null = null;
   private notice: string | null = null;
   private warned = false;
@@ -147,8 +153,10 @@ export class SessionController {
     if (this.done) return;
     if (speaking) {
       if (this.speechStart === null) this.speechStart = atMs;
+      if (this.lastQuietAt !== null) this.lastResumeGapMs = atMs - this.lastQuietAt;
     } else {
       this.speechEnd = atMs;
+      this.lastQuietAt = atMs;
     }
     const step = this.machine.onSpeech(speaking);
     if (step) void this.run(step, { fromPipeline: false });
@@ -215,6 +223,12 @@ export class SessionController {
   /** The tutor finished (or was interrupted in) a turn, generated or fixed. */
   onTutorTurn(text: string, interrupted: boolean): void {
     if (this.done) return;
+    // A cut-off: the tutor took the turn, and the learner, who had only paused, talked over it.
+    if (interrupted && this.lastResumeGapMs !== null && this.lastResumeGapMs <= CUTOFF_GAP_MS) {
+      const cefr = this.b.learner_card.cefr;
+      void this.d.api.signal({ kind: "turn_cutoff", ...(cefr ? { cefr } : {}) });
+    }
+    this.lastResumeGapMs = null;
     const now = this.d.scheduler.now();
     if (text.trim()) {
       const idx = this.nextIdx++;

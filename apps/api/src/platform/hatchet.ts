@@ -1,7 +1,9 @@
 import type { Db } from "../db/db.js";
 import { NonRetryableError } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
-import { RetryLater, runGuarded, type JobInput, type JobQueue, type WorkflowDef } from "./jobs.js";
+import { RetryLater, runGuarded, sessionOf, type JobInput, type JobQueue, type WorkflowDef } from "./jobs.js";
+import { reportError } from "./errors.js";
+import { workflowFailures } from "./metrics.js";
 
 /**
  * Hatchet engine adapter. Each WorkflowDef becomes one Hatchet task with the same retries, backoff,
@@ -46,8 +48,12 @@ export async function startHatchetWorker(
           });
           return { skipped: out.skipped };
         } catch (err) {
-          if (err instanceof NonRetryableError) throw new sdk.NonRetryableError(err.message);
           if (err instanceof RetryLater) return { rescheduled: true }; // re-emitted through the outbox
+          if (err instanceof NonRetryableError || ctx.retryCount() >= def.retries) {
+            workflowFailures.inc({ workflow: def.name });
+            reportError(err, { workflow: def.name, session_id: sessionOf(input ?? {}) });
+          }
+          if (err instanceof NonRetryableError) throw new sdk.NonRetryableError(err.message);
           throw err;
         }
       },

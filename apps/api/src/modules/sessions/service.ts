@@ -1,3 +1,10 @@
+import {
+  firstAudio,
+  providerErrors,
+  providerFallbacks,
+  tutorCutoffs,
+  tutorTurns,
+} from "../../platform/metrics.js";
 import { json, must, one, type Db, type Queryable } from "../../db/db.js";
 import { ApiError } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
@@ -13,7 +20,7 @@ import type { UsageService } from "../usage/service.js";
 import type { UsersService } from "../users/service.js";
 import type { LearnerCards } from "./card.js";
 import type { LiveKitGateway } from "./livekit.js";
-import type { CreateSession, TurnIn } from "./schemas.js";
+import type { CreateSession, Signal, TurnIn } from "./schemas.js";
 
 export interface SessionRow {
   id: string;
@@ -445,6 +452,19 @@ export class SessionsService {
   }
 
   /** POST /internal/sessions/:id/turns: idempotent on (session, idx); the first write wins. */
+  /** A health signal from the agent: counted in metrics, nothing written. */
+  async signal(sessionId: string, epoch: number | null, sig: Signal): Promise<void> {
+    const s = await this.load(sessionId);
+    this.fence(s, epoch);
+    if (sig.kind === "turn_cutoff") {
+      tutorCutoffs.inc({ mode: s.mode, cefr: sig.cefr, variant: s.release_variant });
+    } else if (sig.kind === "fallback") {
+      providerFallbacks.inc({ adapter: sig.adapter, provider: sig.provider ?? "unknown" });
+    } else {
+      providerErrors.inc({ provider: sig.provider, kind: sig.error_kind });
+    }
+  }
+
   async saveTurn(sessionId: string, epoch: number | null, t: TurnIn) {
     return this.d.db.tx(async (q) => {
       const s = await this.load(sessionId, q);
@@ -488,6 +508,7 @@ export class SessionsService {
         );
         return { turn_id: existing.id, created: false };
       }
+      if (t.speaker === "tutor") observeTutorTurn(s, t.interrupted, t.latency);
       if (t.speaker === "student") {
         await emit(q, "turn.completed", s.id, {
           session_id: s.id,
@@ -700,4 +721,26 @@ export async function sweepSessions(db: Db, now: Date, limit = 200) {
   });
   if (out.never_joined + out.agent_lost + out.reemitted > 0) logger.info(out, "session sweeper");
   return out;
+}
+
+const HOPS: Record<string, string> = {
+  eot_ms: "eot",
+  transcription_ms: "stt",
+  llm_ttft_ms: "llm_ttft",
+  tts_ttfb_ms: "tts_ttfb",
+  e2e_ms: "e2e",
+};
+
+/** Feeds tutor_first_audio_ms and tutor_turns_total from the hops the agent measured for this turn. */
+function observeTutorTurn(
+  s: { mode: string; release_variant: string; region: string },
+  interrupted: boolean | undefined,
+  latency: Record<string, number> | null | undefined,
+): void {
+  const labels = { mode: s.mode, variant: s.release_variant, region: s.region };
+  tutorTurns.inc({ mode: s.mode, variant: s.release_variant, interrupted: interrupted ? "yes" : "no" });
+  for (const [k, v] of Object.entries(latency ?? {})) {
+    const hop = HOPS[k];
+    if (hop && Number.isFinite(v) && v >= 0) firstAudio.observe({ ...labels, hop }, v);
+  }
 }

@@ -14,6 +14,7 @@ import { SessionController, type Voice } from "../core/controller.js";
 import { TurnRecorder } from "../core/recorder.js";
 import { realScheduler } from "../core/timers.js";
 import { EmptySchema, FlagErrorSchema, TOOL_DESCRIPTIONS } from "../core/tools.js";
+import { reportError } from "../errors.js";
 import { buildModels } from "./models.js";
 
 const INSTRUCTIONS_ID = "lk.agent_task.instructions";
@@ -145,6 +146,20 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
     },
   );
 
+  // Fallback switches and provider errors feed the API's metrics (LLD observability).
+  const watchFallback = (adapter: "stt" | "llm" | "tts", source: unknown, primary: unknown) => {
+    (source as NodeJS.EventEmitter).on?.(
+      `${adapter}_availability_changed`,
+      (ev: Record<string, unknown> & { available: boolean }) => {
+        if (!ev.available && ev[adapter] === primary)
+          void api.signal({ kind: "fallback", adapter, provider: providerName(ev[adapter]) });
+      },
+    );
+  };
+  watchFallback("stt", models.stt, models.stt.sttInstances[0]);
+  watchFallback("llm", models.llm, (models.llm as unknown as { llms?: unknown[] }).llms?.[0]);
+  watchFallback("tts", models.tts, (models.tts as unknown as { ttsInstances?: unknown[] }).ttsInstances?.[0]);
+
   const voiceIo: Voice = {
     say: async (text, o) => {
       await session.say(text, { allowInterruptions: o.interruptible }).waitForPlayout();
@@ -207,9 +222,13 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
     else if (m.type === "llm_metrics") controller.metrics("llm", m.ttftMs);
     else if (m.type === "tts_metrics") controller.metrics("tts", m.ttfbMs);
   });
-  session.on(voice.AgentSessionEventTypes.Error, (ev) =>
-    log("voice pipeline error", { error: String(ev.error) }),
-  );
+  session.on(voice.AgentSessionEventTypes.Error, (ev) => {
+    log("voice pipeline error", { error: String(ev.error) });
+    const e = ev.error as { type?: string; label?: string; recoverable?: boolean; error?: unknown };
+    const provider = e.label ? safeLabel(e.label) : providerName(ev.source);
+    void api.signal({ kind: "provider_error", provider, error_kind: safeLabel(e.type ?? "error") });
+    if (e.recoverable === false) reportError(e.error ?? ev.error, { session_id: sessionId, provider });
+  });
 
   ctx.room.on(RoomEvent.ParticipantDisconnected, (p) => {
     if (p.identity === participant.identity) controller.onParticipantLeft();
@@ -230,4 +249,15 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
     inputOptions: { closeOnDisconnect: false, participantIdentity: participant.identity },
   });
   await controller.start(b);
+}
+
+/** A short label for a model object, such as "deepgram.STT" or "google.LLM", for metrics. */
+function providerName(model: unknown): string {
+  const m = model as { label?: unknown; constructor?: { name?: string } } | undefined;
+  const raw = typeof m?.label === "string" ? m.label : (m?.constructor?.name ?? "unknown");
+  return safeLabel(raw);
+}
+
+function safeLabel(s: string): string {
+  return s.replace(/[^a-z0-9_.:-]/gi, "_").slice(0, 40) || "unknown";
 }

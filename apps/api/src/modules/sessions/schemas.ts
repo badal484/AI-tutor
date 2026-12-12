@@ -84,3 +84,33 @@ export const EndSchema = z
     billable_s: z.number().int().min(0).optional(),
   })
   .strict();
+
+const CEFR = new Set(["A1", "A2", "B1", "B2", "C1", "C2"]);
+const LABEL = z.string().regex(/^[a-z0-9_.:-]{1,40}$/i, "a short provider or error name");
+
+/**
+ * Health signals from the agent (LLD observability): counted in metrics only, never stored, and not
+ * ordered by fsm_seq, so a late or repeated one changes nothing but a counter.
+ */
+export const SignalSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("turn_cutoff"),
+      // Any other level reads as "unknown", so a label can never grow past these seven.
+      cefr: z
+        .string()
+        .max(8)
+        .optional()
+        .transform((v) => (v && CEFR.has(v) ? v : "unknown")),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("fallback"),
+      adapter: z.enum(["stt", "llm", "tts"]),
+      provider: LABEL.optional(),
+    })
+    .strict(),
+  z.object({ kind: z.literal("provider_error"), provider: LABEL, error_kind: LABEL }).strict(),
+]);
+export type Signal = z.infer<typeof SignalSchema>;
