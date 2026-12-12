@@ -168,6 +168,13 @@ The app uses browser routes (`/practice`, `/sessions/:id`), so the host must ser
 for any path it doesn't have a file for (on Netlify, Vercel or Cloudflare Pages that's a single
 rewrite rule). Set the API's `CORS_ORIGIN` to the app's address.
 
+### A preview with sample data
+
+`npm run build:demo -w @ai-tutor/web` builds `apps/web/dist-demo/`: the same screens running on
+an in-page fake API with a sample learner, and a scripted lesson in place of the voice call. It
+needs no keys or API, so it can be put on any static host to show the app. It never talks to
+Supabase, LiveKit or the API.
+
 ## The learner phone app
 
 The Android and iOS app lives in `apps/mobile` and is built with the React Native CLI. It has the
