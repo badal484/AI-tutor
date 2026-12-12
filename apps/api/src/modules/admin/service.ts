@@ -43,6 +43,36 @@ export const ReleaseSchema = z
     canary_pct: z.number().int().min(0).max(100).optional(),
   })
   .strict();
+export const DraftSubmitSchema = z
+  .object({
+    to_version: z.string().trim().min(1).max(80),
+    rationale: z.string().trim().min(3).max(2000).optional(),
+    canary_pct: z.number().int().min(0).max(100).optional(),
+  })
+  .strict();
+
+/** A release's new version in the form its kind needs, so a typo fails here rather than in the gate. */
+export function checkVersion(kind: unknown, v: string) {
+  const bad = (msg: string) => {
+    throw new ApiError(422, "bad_version", msg);
+  };
+  if (kind === "prompt" && !/^[1-9]\d*$/.test(v))
+    bad("A prompt release's new version is the prompt version number, such as 4");
+  if (kind === "calibration" && !calibrationIds(v))
+    throw new ApiError(
+      422,
+      "bad_calibration_version",
+
+      "A calibration release's new version lists the model ids, one per criterion, such as cal_fc_ab12,cal_lr_cd34",
+    );
+  if (kind === "config" || kind === "policy") {
+    try {
+      JSON.parse(v);
+    } catch {
+      bad('This release\'s new version is the new value as JSON, such as {"explicit_min_severity":2}');
+    }
+  }
+}
 export const FindingReviewSchema = z
   .object({ confirmed: z.boolean(), note: z.string().trim().min(3).max(1000) })
   .strict();
@@ -354,20 +384,14 @@ export class AdminService {
   async releases() {
     const { rows } = await this.d.db.query(
       `select id, kind, target, from_version, to_version, rationale, gate_results, status, canary_pct,
-              approved_by, approved_at, started_at, ended_at, created_at
-       from releases order by created_at desc limit 100`,
+              approved_by, approved_at, started_at, ended_at, created_at, proposal
+       from releases order by (status = 'draft') desc, created_at desc limit 100`,
     );
     return { releases: rows };
   }
 
   async proposeRelease(actor: Actor, body: z.infer<typeof ReleaseSchema>) {
-    if (body.kind === "calibration" && !calibrationIds(body.to_version)) {
-      throw new ApiError(
-        422,
-        "bad_calibration_version",
-        "A calibration release's new version lists the model ids, one per criterion, such as cal_fc_ab12,cal_lr_cd34",
-      );
-    }
+    checkVersion(body.kind, body.to_version);
     return this.d.db.tx(async (q) => {
       const id = newId();
       const row = await one(
@@ -395,6 +419,58 @@ export class AdminService {
       });
       // The offline gate runs next (releases/gate.ts); approval waits for its result.
       await emit(q, "release.proposed", id, { release_id: id, kind: body.kind, target: body.target });
+      return row;
+    });
+  }
+
+  /**
+   * A person finishes a draft from the weekly propose_changes job: the new version (a prompt version
+   * they made, or the policy as JSON) and why, then it goes to the offline eval gate like any release.
+   */
+  async submitDraft(actor: Actor, id: string, body: z.infer<typeof DraftSubmitSchema>) {
+    return this.d.db.tx(async (q) => {
+      const before = await this.lockRelease(q, id);
+      if (before.status !== "draft")
+        throw new ApiError(409, "release_not_draft", "Only a draft can be sent to the eval gate");
+      checkVersion(before.kind, body.to_version);
+      const row = await one(
+        q,
+        `update releases set to_version = $2, rationale = $3, canary_pct = $4, status = 'gating',
+                updated_at = now() where id = $1 returning *`,
+        [id, body.to_version, body.rationale ?? before.rationale, body.canary_pct ?? before.canary_pct],
+      );
+      await audit(q, {
+        actor: actor.userId,
+        role: actor.role,
+        action: "release.proposed",
+        target: `release:${id}`,
+        before,
+        after: row,
+      });
+      await emit(q, "release.proposed", id, { release_id: id, kind: before.kind, target: before.target });
+      return row;
+    });
+  }
+
+  async dismissDraft(actor: Actor, id: string, reason: string) {
+    return this.d.db.tx(async (q) => {
+      const before = await this.lockRelease(q, id);
+      if (before.status !== "draft")
+        throw new ApiError(409, "release_not_draft", "Only a draft can be dismissed");
+      const row = await one(
+        q,
+        "update releases set status = 'cancelled', ended_at = $2, updated_at = now() where id = $1 returning *",
+        [id, this.d.now()],
+      );
+      await audit(q, {
+        actor: actor.userId,
+        role: actor.role,
+        action: "release.dismissed",
+        target: `release:${id}`,
+        before,
+        after: row,
+        reason,
+      });
       return row;
     });
   }

@@ -244,8 +244,8 @@ describe("admin releases", () => {
         .send({
           kind: "prompt",
           target: "prompt:ielts_coach",
-          from_version: "v3",
-          to_version: "v4",
+          from_version: "3",
+          to_version: "4",
           rationale: "Clearer follow-up questions",
           ...body,
         })
@@ -253,7 +253,7 @@ describe("admin releases", () => {
 
     const ungated = await propose({});
     const passed = await propose({});
-    const second = await propose({ to_version: "v5" });
+    const second = await propose({ to_version: "5" });
     expect(passed.body).toMatchObject({ status: "gating", canary_pct: 10, gate_results: null });
     // A proposer can no longer attach their own gate result.
     await request(tc.app)
@@ -262,8 +262,8 @@ describe("admin releases", () => {
       .send({
         kind: "prompt",
         target: "prompt:ielts_coach",
-        from_version: "v3",
-        to_version: "v6",
+        from_version: "3",
+        to_version: "6",
         rationale: "Self-attested",
         gate_results: { passed: true },
       })

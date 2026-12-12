@@ -7,6 +7,7 @@ import {
   GradeSchema,
   GrantSchema,
   RefundSchema,
+  DraftSubmitSchema,
   ReleaseSchema,
   ResolveSchema,
   type AdminService,
@@ -151,6 +152,25 @@ export function adminRouter(d: AdminDeps): Router {
     "/releases/:id/approve",
     admin,
     route(async (req, res) => void res.json(await d.admin.approveRelease(req.user!, param(req, "id")))),
+  );
+  r.post(
+    "/releases/:id/submit",
+    admin,
+    route(async (req, res) => {
+      const b = DraftSubmitSchema.parse(req.body ?? {});
+      res.json(await d.admin.submitDraft(req.user!, param(req, "id"), b));
+    }),
+  );
+  r.post(
+    "/releases/:id/dismiss",
+    admin,
+    route(async (req, res) => {
+      const b = z
+        .object({ reason: z.string().trim().min(3).max(500) })
+        .strict()
+        .parse(req.body ?? {});
+      res.json(await d.admin.dismissDraft(req.user!, param(req, "id"), b.reason));
+    }),
   );
   r.post(
     "/releases/:id/rollback",

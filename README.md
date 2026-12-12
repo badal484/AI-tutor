@@ -439,6 +439,17 @@ confirms or dismisses it; only a confirmed one counts for the canary guard's saf
 `EVAL_LLM_MODEL` picks the evaluator (default `gemini-2.5-flash`), and without the worker's
 `GEMINI_API_KEY` the job does nothing.
 
+Every Monday at 03:30 IST the `propose_changes` job looks back over the week. It groups failed checks
+(confirmed ones only, for safety) by lesson type, and learners' thumbs-down on corrections by lesson
+type and reason, again only from learners who allowed model improvement. For each group of 5 or more
+(at most 5 groups a week) the same evaluator model drafts one small fix: a prompt edit for a failed
+check, or a correction-policy change for disliked corrections. Each draft appears at the top of the
+admin console's Releases page with the problem, a few examples and the suggested edit, and
+`OPS_ALERT_EMAIL` gets one email listing them. Nothing reaches learners from a draft: an admin makes
+the new prompt version in the prompt store (or edits the policy JSON), enters it on the draft and sends
+it to the eval gate, or dismisses it with a reason. Without a model the drafts still list the evidence,
+with no suggested edit. A prompt release's new version is the prompt's version number, such as `4`.
+
 **Traces.** The API, the worker and the agent write OpenTelemetry spans and send them when
 `OTLP_TRACES_URL` (Grafana Tempo) or the Langfuse keys are set; without either, tracing costs nothing.
 A lesson's trace id is its session id written as 32 hex digits, so a learner's complaint leads straight

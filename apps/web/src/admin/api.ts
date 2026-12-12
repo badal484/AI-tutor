@@ -136,9 +136,19 @@ export interface Release {
   } | null;
   status: string;
   canary_pct: number | null;
+  /** For a draft from the weekly propose_changes job: the problem, its evidence and a suggested edit. */
+  proposal?: ReleaseProposal | null;
   approved_by: string | null;
   approved_at: string | null;
   created_at: string;
+}
+export interface ReleaseProposal {
+  mode: string;
+  problem: string;
+  count: number;
+  examples: { tutor: string[]; learner: string | null; note: string }[];
+  draft: { summary: string; change: string; expected_effect: string } | null;
+  drafted_by: string | null;
 }
 export interface ConfigEntry {
   key: string;
@@ -247,6 +257,10 @@ export class AdminApi {
     canary_pct?: number;
   }) => this.send<Release>("POST", "/releases", b);
   approveRelease = (id: string) => this.send<Release>("POST", `/releases/${encodeURIComponent(id)}/approve`);
+  submitDraft = (id: string, b: { to_version: string; rationale?: string; canary_pct?: number }) =>
+    this.send<Release>("POST", `/releases/${encodeURIComponent(id)}/submit`, b);
+  dismissDraft = (id: string, reason: string) =>
+    this.send<Release>("POST", `/releases/${encodeURIComponent(id)}/dismiss`, { reason });
   rollbackRelease = (id: string, reason?: string) =>
     this.send<Release>("POST", `/releases/${encodeURIComponent(id)}/rollback`, reason ? { reason } : {});
   nextGrading = () => this.get<{ item: GradingItem | null; remaining?: number }>("/grading/next");

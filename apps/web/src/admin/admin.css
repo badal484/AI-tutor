@@ -361,6 +361,33 @@ audio.block {
   }
 }
 
+.card.draft {
+  border-left: 3px solid var(--warning);
+}
+
+.draft-change {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font:
+    0.85rem/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+
+.examples {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.examples p {
+  margin: 0.15rem 0;
+}
+
 .gate-checks {
   margin: 0;
   padding-left: 1.1rem;
