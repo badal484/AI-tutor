@@ -49,11 +49,12 @@ function fillSql(q: string): string {
     .replace(/\$inr_per_usd/g, "85");
 }
 
-/** The SQL block under "A read-only database role" in ops/grafana/README.md. */
-function readOnlyRoleSql(): string[] {
+/** The SQL block under a heading in ops/grafana/README.md, one statement each. */
+function readmeSql(heading: string): string[] {
   const readme = readFileSync(join(DIR, "../README.md"), "utf8");
-  const block = /## A read-only database role[\s\S]*?```sql\n([\s\S]*?)```/.exec(readme);
-  if (!block) throw new Error("ops/grafana/README.md has no read-only role SQL");
+  const at = readme.indexOf(heading);
+  const block = at < 0 ? null : /```sql\n([\s\S]*?)```/.exec(readme.slice(at));
+  if (!block) throw new Error(`ops/grafana/README.md has no SQL under "${heading}"`);
   return block[1]!
     .replace("<choose one>", "test-only")
     .split(/;\s*\n/)
@@ -70,7 +71,14 @@ describe("Grafana dashboards", () => {
   let tc: TestCore;
   beforeAll(async () => {
     tc = await makeCore();
-    for (const stmt of readOnlyRoleSql()) await tc.core.db.query(stmt);
+    const setup = readmeSql("## A read-only database role");
+    // Set up as an older version of the page did, with whole-table grants, then follow the update steps:
+    // every test below runs against the updated role.
+    await tc.core.db.query(setup[0]!);
+    await tc.core.db.query("grant select on assessments, sessions, human_labels, users to grafana_ro");
+    for (const stmt of readmeSql("### Updating a role made with older instructions"))
+      await tc.core.db.query(stmt);
+    for (const stmt of setup.slice(1)) await tc.core.db.query(stmt);
   });
   afterAll(async () => {
     await tc?.cleanup();

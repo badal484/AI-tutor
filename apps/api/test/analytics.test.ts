@@ -261,5 +261,10 @@ describe("events from a real lesson", () => {
     });
     await tc.settle();
     expect(rec.events).toHaveLength(before);
+    // Fifteen minutes on, PostHog is erased again for anything another worker sent just before.
+    tc.clock.advance(15 * 60_000);
+    await tc.queue.drain();
+    await tc.settle();
+    expect(rec.deleted).toEqual([learner.id, learner.id]);
   });
 });

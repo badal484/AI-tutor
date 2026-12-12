@@ -68,6 +68,18 @@ grant select (id, subscription_id, provider, amount_minor, currency, tax_minor, 
 
 On Supabase, use the session pooler's host and port and keep `sslmode: require`.
 
+### Updating a role made with older instructions
+
+Grants only add, so a `grafana_ro` made from an earlier version of this page can still read whole
+tables (scores, lesson plans, graders' notes). Take everything away first:
+
+```sql
+revoke all on all tables in schema public from grafana_ro;
+drop view if exists grafana_assessments;
+```
+
+Then run the block above again without its first line (`create role`).
+
 ## Notes
 
 - The Business dashboard turns rupee revenue into dollars with its "Rupees per dollar" box (85 by

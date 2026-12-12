@@ -7,6 +7,13 @@ import type { WorkflowDeps } from "./deps.js";
 import { shortHash } from "../lib/hash.js";
 
 const TWO_HOURS_MS = 2 * 3600_000;
+/**
+ * delete_user erases PostHog and Langfuse again this long after the first pass. Every worker stops
+ * capturing for the learner once deleted_at is set, but an event another worker had already queued
+ * can still be sent (within about 20 seconds) and land after the first erasure, as both services
+ * ingest asynchronously. The second pass removes anything that arrived late.
+ */
+const SECOND_ERASURE_MS = 15 * 60_000;
 export const EXPORT_TTL_MS = 7 * 86_400_000;
 
 /** Delete every stored recording of a user's answers and clear the keys (consent withdrawal, deletion). */
@@ -90,7 +97,7 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
    */
   const deleteUser: WorkflowDef<JobInput> = {
     name: "delete_user",
-    idemKey: (i) => String(i.user_id),
+    idemKey: (i) => `${String(i.user_id)}:${String(i.pass ?? 1)}`,
     retries: 8,
     backoff: { factor: 2, maxSeconds: 900 },
     timeoutSeconds: 1800,
@@ -101,6 +108,11 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
         userId,
       ]);
       if (!u?.deleted_at) return { skipped: "not_requested" };
+      if (Number(i.pass ?? 1) === 2) {
+        const late = d.traces ? await d.traces.deleteUser(shortHash(userId)) : 0;
+        await d.events?.deleteUser(userId);
+        return { second_erasure: true, traces: late };
+      }
       await d.payments.cancelAllForUser(userId);
       const audio = await deleteUserAudio(d, userId);
       const { rows: exports } = await d.db.query<{ object_key: string; file_id: string | null }>(
@@ -145,6 +157,13 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
           after: { audio_deleted: audio, traces_deleted: traces },
         });
       });
+      await emit(
+        d.db,
+        "user.deletion_requested",
+        userId,
+        { ...i, event_id: undefined, pass: 2 },
+        { availableAt: new Date(d.now().getTime() + SECOND_ERASURE_MS) },
+      );
       logger.info({ userId, audio, removed }, "user deleted");
       return { audio, traces, removed };
     },
