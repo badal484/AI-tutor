@@ -341,6 +341,11 @@ describe("admin releases", () => {
       });
     const bad = await propose("v2").expect(422);
     expect(bad.body.error.code).toBe("bad_calibration_version");
+    // The full version that npm run calibrate prints for all four criteria (82 characters) fits.
+    const full = ["fc", "lr", "gra", "pron"].map((c) => `cal_${c}_0123456789ab`).join(",");
+    expect(full.length).toBeGreaterThan(80);
+    expect((await propose(full).expect(201)).body.to_version).toBe(full);
+    await tc.core.db.query("update releases set status = 'cancelled' where to_version = $1", [full]);
     const rel = await propose("cal_fc_ab12,cal_pron_cd34").expect(201);
     expect(rel.body).toMatchObject({ status: "gating", canary_pct: 0 });
     await request(tc.app)

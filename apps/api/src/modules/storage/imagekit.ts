@@ -42,10 +42,22 @@ export class ImageKitStorage implements StorageProvider {
     return this.client;
   }
 
+  /**
+   * The ImageKit path for one of this app's keys. Keys stay as the app wrote them (tmp/..., audio/...),
+   * so checks such as "is this a temporary recording" work the same on every provider; only ImageKit
+   * calls see the folder. A key that is already a full path (starting with /) is used as it is.
+   */
+  private path(key: string): string {
+    if (key.startsWith("/")) return key;
+    const root = this.folder.replace(/^\/+|\/+$/g, "");
+    return root ? `/${root}/${key}` : `/${key}`;
+  }
+
   async put(key: string, body: Buffer, contentType: string): Promise<StoredObject> {
-    const parts = key.split("/");
-    const fileName = parts.pop()!;
-    const folder = [this.folder.replace(/\/$/, ""), ...parts].join("/");
+    const full = this.path(key);
+    const cut = full.lastIndexOf("/");
+    const fileName = full.slice(cut + 1);
+    const folder = full.slice(0, cut) || "/";
     try {
       const res = await this.ik().files.upload({
         file: await toFile(body, fileName, { type: contentType }),
@@ -57,7 +69,9 @@ export class ImageKitStorage implements StorageProvider {
       });
       if (!res.fileId || !res.filePath)
         throw new ProviderError("ImageKit upload returned no fileId", "imagekit", true);
-      return { key: res.filePath, fileId: res.fileId, bytes: body.length, contentType };
+      if (res.filePath !== full)
+        throw new ProviderError(`ImageKit stored the file at an unexpected path`, "imagekit", false);
+      return { key, fileId: res.fileId, bytes: body.length, contentType };
     } catch (err) {
       if (err instanceof ProviderError || err instanceof ConfigError) throw err;
       throw wrap("upload", err);
@@ -67,7 +81,7 @@ export class ImageKitStorage implements StorageProvider {
   async signedUrl(obj: Pick<StoredObject, "key">, ttlSeconds: number): Promise<string> {
     return this.ik().helper.buildSrc({
       urlEndpoint: this.urlEndpoint!,
-      src: obj.key,
+      src: this.path(obj.key),
       signed: true,
       expiresIn: ttlSeconds,
     });
@@ -95,7 +109,9 @@ export class ImageKitStorage implements StorageProvider {
     }
     try {
       // Purge cached copies so a signed URL issued before the delete stops working at the CDN too.
-      await this.ik().cache.invalidation.create({ url: `${this.urlEndpoint!.replace(/\/$/, "")}${obj.key}` });
+      await this.ik().cache.invalidation.create({
+        url: `${this.urlEndpoint!.replace(/\/$/, "")}${this.path(obj.key)}`,
+      });
     } catch {
       // best effort: signed URLs from this app expire within minutes anyway
     }

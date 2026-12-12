@@ -49,6 +49,19 @@ function fillSql(q: string): string {
     .replace(/\$inr_per_usd/g, "85");
 }
 
+/** The SQL block under a heading in ops/grafana/README.md, one statement each. */
+function readmeSql(heading: string): string[] {
+  const readme = readFileSync(join(DIR, "../README.md"), "utf8");
+  const at = readme.indexOf(heading);
+  const block = at < 0 ? null : /```sql\n([\s\S]*?)```/.exec(readme.slice(at));
+  if (!block) throw new Error(`ops/grafana/README.md has no SQL under "${heading}"`);
+  return block[1]!
+    .replace("<choose one>", "test-only")
+    .split(/;\s*\n/)
+    .map((x) => x.replace(/^--.*$/gm, "").trim())
+    .filter(Boolean);
+}
+
 /** Metric names in a PromQL expression: identifiers with an underscore that a selector or range follows. */
 function metricNames(expr: string): string[] {
   return [...expr.matchAll(/\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\s*(?=[{[)])/g)].map((m) => m[1]!);
@@ -58,6 +71,14 @@ describe("Grafana dashboards", () => {
   let tc: TestCore;
   beforeAll(async () => {
     tc = await makeCore();
+    const setup = readmeSql("## A read-only database role");
+    // Set up as an older version of the page did, with whole-table grants, then follow the update steps:
+    // every test below runs against the updated role.
+    await tc.core.db.query(setup[0]!);
+    await tc.core.db.query("grant select on assessments, sessions, human_labels, users to grafana_ro");
+    for (const stmt of readmeSql("### Updating a role made with older instructions"))
+      await tc.core.db.query(stmt);
+    for (const stmt of setup.slice(1)) await tc.core.db.query(stmt);
   });
   afterAll(async () => {
     await tc?.cleanup();
@@ -115,10 +136,35 @@ describe("Grafana dashboards", () => {
       ),
     ];
     expect(queries.length).toBeGreaterThan(25);
+    // Run them as the read-only role the README sets up, so its grants are proven enough.
     for (const q of queries) {
       const filled = fillSql(q.sql);
       expect(filled, q.where).not.toMatch(/\$[a-z_]/);
-      await expect(tc.core.db.query(filled), q.where).resolves.toBeDefined();
+      await expect(
+        tc.core.db.tx(async (t) => {
+          await t.query("set local role grafana_ro");
+          return t.query(filled);
+        }),
+        q.where,
+      ).resolves.toBeDefined();
     }
+  });
+
+  it("keeps the quotes in scores and other text away from the read-only role", async () => {
+    const denied = [
+      "select score from assessments",
+      "select text from turns",
+      "select plan from sessions",
+      "select note from human_labels",
+      "select email from users",
+    ];
+    for (const sql of denied)
+      await expect(
+        tc.core.db.tx(async (t) => {
+          await t.query("set local role grafana_ro");
+          return t.query(sql);
+        }),
+        sql,
+      ).rejects.toThrow(/permission denied/);
   });
 });

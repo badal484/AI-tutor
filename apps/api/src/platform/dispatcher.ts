@@ -40,6 +40,19 @@ export class OutboxDispatcher {
          order by available_at limit $2 for update skip locked`,
         [this.now(), limit],
       );
+      // A learner who asked to be deleted sends PostHog nothing more, or delete_user's erasure there
+      // could be undone by an event that was still waiting here.
+      const evUsers = [
+        ...new Set(rows.map((r) => productEventFor(r)?.userId).filter((u) => u !== undefined)),
+      ];
+      const deleted = new Set<string>();
+      if (evUsers.length > 0) {
+        const { rows: gone } = await q.query<{ id: string }>(
+          "select id::text as id from users where id::text = any($1::text[]) and deleted_at is not null",
+          [evUsers],
+        );
+        for (const g of gone) deleted.add(g.id);
+      }
       for (const row of rows) {
         try {
           const runs = this.routes[row.event]?.(row) ?? [];
@@ -50,7 +63,8 @@ export class OutboxDispatcher {
           ]);
           // Product events ride on the same rows; the row id dedupes a row that is sent twice.
           const ev = productEventFor(row);
-          if (ev) this.events.capture({ ...ev, at: new Date(row.created_at ?? row.available_at) });
+          if (ev && !deleted.has(ev.userId))
+            this.events.capture({ ...ev, at: new Date(row.created_at ?? row.available_at) });
         } catch (err) {
           const attempts = row.attempts + 1;
           const backoffS = Math.min(300, 5 * 2 ** Math.min(attempts, 6));
