@@ -3,6 +3,9 @@
  *   npm run calibrate                 fit on the train split, write candidate models, print metrics
  *   npm run calibrate -- --promote    also point live.json at the new models (scoring uses them next)
  *
+ * In production, propose a calibration release with the printed version instead of --promote: after
+ * the gate and approval it scores in shadow for 7 days, and the shadow guard promotes it.
+ *
  * The locked 20% test set is never used. Within the train split, a quarter of the speakers size the
  * conformal intervals. Raw inputs come from the stored rubric and pronunciation steps, so the
  * providers are not called again. Rescore afterwards (npm run score -- --all) to apply the models.
@@ -37,9 +40,14 @@ for (const crit of CRITERIA) {
   );
   live[crit] = m.id;
 }
+const version = CRITERIA.map((crit) => models[crit].id).join(",");
+console.log(`calibration release version: ${version}`);
 if (values.promote) {
   await writeJsonAtomic(join(dir, "live.json"), live);
   console.log("live.json updated: rescore with npm run score -- --all, then npm run eval -- --split locked");
 } else {
-  console.log("candidates written; rerun with --promote to use them");
+  console.log(
+    "candidates written. To ship them: propose a calibration release with that version on the Releases page " +
+      "(it runs in shadow for 7 days after approval), or rerun with --promote to use them now",
+  );
 }

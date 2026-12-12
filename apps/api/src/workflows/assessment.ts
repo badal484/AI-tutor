@@ -1,4 +1,6 @@
 import { metered, UsageService } from "../modules/usage/service.js";
+import { logger } from "../lib/logger.js";
+import { calibrationIds } from "../modules/assessment/calibration/model.js";
 import { json, one, type Queryable } from "../db/db.js";
 import { normalizeAudio } from "../lib/audio.js";
 import { NonRetryableError } from "../lib/errors.js";
@@ -23,7 +25,8 @@ import { emit } from "../platform/outbox.js";
 import { RetryLater, type JobInput, type WorkflowDef } from "../platform/jobs.js";
 import type { WorkflowDeps } from "./deps.js";
 import { annotate, withTraceTags } from "../platform/tracing.js";
-import { shortHash } from "../lib/hash.js";
+import { shortHash, unitHash } from "../lib/hash.js";
+import { SHADOW } from "../modules/releases/shadow.js";
 
 /** assessment_steps as the pipeline's step store, so a retried score_answer skips finished steps. */
 export class PgStepStore implements StepStore {
@@ -170,6 +173,20 @@ async function scoreLoadedTurn(d: WorkflowDeps, turn: TurnForScoring, opts: { su
     score.failure ? `${score.failure.step}: ${score.failure.message}` : null,
     score.durationS,
   );
+  if (score.status === "done") {
+    await shadowScore(
+      d,
+      turn,
+      deps,
+      engineVersion,
+      {
+        answerId: turn.id,
+        wav,
+        context: { part, question: turn.question_text ?? "", openPatterns },
+      },
+      stored,
+    );
+  }
 
   // Without audio_storage consent the recording lives only until its answer is scored (Edge-case 6).
   if (turn.audio_key.startsWith("tmp/")) {
@@ -179,6 +196,95 @@ async function scoreLoadedTurn(d: WorkflowDeps, turn: TurnForScoring, opts: { su
     await d.db.query("update turns set audio_key = null, audio_file_id = null where id = $1", [turn.id]);
   }
   return { status: score.status, engine_version: engineVersion };
+}
+
+/**
+ * A calibration release in shadow scores every live answer in parallel (LLD shadow and canary). Its row
+ * has its own engine version and status superseded, so the learner sees only the stable score. The
+ * transcript, pronunciation and rubric steps are already stored for this answer, so only the
+ * calibration step runs again and no provider is called. A failure here never touches the stable score.
+ */
+async function shadowScore(
+  d: WorkflowDeps,
+  turn: TurnForScoring,
+  deps: PipelineDeps,
+  stableEngine: string,
+  input: Parameters<typeof scoreAnswer>[1],
+  stable: StoredScore,
+) {
+  if (!d.calibrations) return;
+  try {
+    const { rows } = await d.db.query<{ id: string; to_version: string }>(
+      "select id, to_version from releases where status = 'shadow' and kind = 'calibration' order by started_at",
+    );
+    for (const rel of rows) {
+      const ids = calibrationIds(rel.to_version);
+      if (!ids) continue;
+      const models = await d.calibrations.models(ids);
+      const candidate: PipelineDeps = { ...deps, calibration: { ...deps.calibration, ...models } };
+      const { engineVersion } = engineVersions(candidate);
+      if (engineVersion === stableEngine) continue;
+      const score = await scoreAnswer(candidate, input);
+      if (score.status !== "done") continue;
+      const row: StoredScore & { shadow_release: string } = {
+        ...score,
+        corrections: stable.corrections,
+        pattern_checks: stable.pattern_checks,
+        shadow_release: rel.id,
+      };
+      // If this engine version is already live for the turn (promoted, then rescored), leave that row alone.
+      await d.db.query(
+        `insert into assessments (id, turn_id, session_id, user_id, engine_version, status, duration_s, score)
+         values ($1,$2,$3,$4,$5,'superseded',$6,$7::jsonb)
+         on conflict (turn_id, engine_version) do update set score = excluded.score, duration_s = excluded.duration_s
+         where assessments.status = 'superseded'`,
+        [newId(), turn.id, turn.session_id, turn.user_id, engineVersion, score.durationS, json(row)],
+      );
+      await sampleForAudit(d, turn, rel.id);
+    }
+  } catch (err) {
+    logger.warn({ err: (err as Error).message, turn: turn.id }, "shadow scoring failed");
+  }
+}
+
+/**
+ * A few shadow-scored answers go to the Grading page, so the shadow guard can compare both versions
+ * with human grades. Only answers whose audio is kept and whose learner allows model improvement.
+ */
+export async function sampleForAudit(
+  d: Pick<WorkflowDeps, "db">,
+  turn: Pick<TurnForScoring, "id" | "user_id" | "audio_key" | "audio_file_id" | "question_text" | "part">,
+  releaseId: string,
+  rate: number = SHADOW.auditRate,
+) {
+  if (!turn.audio_key || turn.audio_key.startsWith("tmp/")) return false;
+  if (unitHash(`audit:${releaseId}:${turn.id}`) >= rate) return false;
+  const consent = await one<{ granted: boolean }>(
+    d.db,
+    "select granted from consents where user_id = $1 and kind = 'model_improvement' order by created_at desc limit 1",
+    [turn.user_id],
+  );
+  if (!consent?.granted) return false;
+  const t = await one<{ text: string }>(d.db, "select text from turns where id = $1", [turn.id]);
+  await d.db.query(
+    `insert into eval_items (id, kind, source, user_id, turn_id, payload)
+     select $1, 'answer', 'audit', $2, $3, $4::jsonb
+      where not exists (select 1 from eval_items where turn_id = $3)`,
+    [
+      newId(),
+      turn.user_id,
+      turn.id,
+      json({
+        audio_key: turn.audio_key,
+        audio_file_id: turn.audio_file_id,
+        question: turn.question_text,
+        part: turn.part,
+        transcript: t?.text ?? "",
+        release_id: releaseId,
+      }),
+    ],
+  );
+  return true;
 }
 
 const IELTS_TO_CEFR: [number, string][] = [

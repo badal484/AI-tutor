@@ -23,7 +23,7 @@
           "type": "grafana-postgresql-datasource",
           "uid": "postgres"
         },
-        "query": "select coalesce(target, '') || ' ' || from_version || ' → ' || to_version || ' (' || status || ')' as __text, id::text as __value from releases where status in ('canary', 'promoted', 'rolled_back') order by created_at desc limit 50",
+        "query": "select coalesce(target, '') || ' ' || from_version || ' → ' || to_version || ' (' || status || ')' as __text, id::text as __value from releases where status in ('shadow', 'canary', 'promoted', 'rolled_back') order by created_at desc limit 50",
         "definition": "releases that reached a canary",
         "refresh": 1,
         "includeAll": false,
@@ -650,11 +650,213 @@
     {
       "id": 12,
       "type": "row",
-      "title": "Offline gate",
+      "title": "Scoring release in shadow",
       "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Mean shift from stable",
+      "description": "For a calibration release in shadow: how far its bands sit from stable's on average, per criterion. Promotion needs every line inside the dashed 0.25 band.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, k as metric, (v)::float as value\nfrom release_metrics m, jsonb_each_text(m.metrics->'mean_shift') as e(k, v)\nwhere m.release_id::text = '$release' and m.arm = 'shadow' and $__timeFilter(hour)\nunion all\nselect hour as time, 'limit' as metric, 0.25 as value from release_metrics\nwhere release_id::text = '$release' and arm = 'shadow' and $__timeFilter(hour)\nunion all\nselect hour as time, 'limit ' as metric, -0.25 as value from release_metrics\nwhere release_id::text = '$release' and arm = 'shadow' and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "limit.*"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [8, 6]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Agreement with human grades",
+      "description": "Share of graded criteria where each version is within half a band of the graders. Promotion needs shadow at least equal to stable, from 30 graded answers.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, arm as metric, (metrics->>'within_half')::float * 100 as value\nfrom release_metrics where release_id::text = '$release' and arm in ('shadow', 'stable') and $__timeFilter(hour)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Graded answers",
+      "description": "Answers scored by both versions that a grader has graded (30 needed).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "select hour as time, (metrics->>'audits')::int as value from release_metrics\nwhere release_id::text = '$release' and arm = 'shadow' and $__timeFilter(hour) order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 18,
+        "y": 32,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "Offline gate",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
         "w": 24,
         "h": 1
       },
@@ -689,22 +891,22 @@
         "showHeader": true,
         "cellHeight": "sm"
       },
-      "id": 13,
+      "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 40,
         "w": 24,
         "h": 8
       }
     },
     {
-      "id": 14,
+      "id": 18,
       "type": "row",
       "title": "Nightly evaluator",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 48,
         "w": 24,
         "h": 1
       },
@@ -757,10 +959,10 @@
           "sort": "desc"
         }
       },
-      "id": 15,
+      "id": 19,
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 49,
         "w": 12,
         "h": 8
       }
@@ -812,10 +1014,10 @@
           "sort": "desc"
         }
       },
-      "id": 16,
+      "id": 20,
       "gridPos": {
         "x": 12,
-        "y": 41,
+        "y": 49,
         "w": 12,
         "h": 8
       }
@@ -870,10 +1072,10 @@
           "values": true
         }
       },
-      "id": 17,
+      "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 57,
         "w": 8,
         "h": 6
       }
@@ -907,22 +1109,22 @@
         "showHeader": true,
         "cellHeight": "sm"
       },
-      "id": 18,
+      "id": 22,
       "gridPos": {
         "x": 8,
-        "y": 49,
+        "y": 57,
         "w": 16,
         "h": 6
       }
     },
     {
-      "id": 19,
+      "id": 23,
       "type": "row",
       "title": "Scoring against human graders",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 63,
         "w": 24,
         "h": 1
       },
@@ -982,10 +1184,10 @@
           "values": true
         }
       },
-      "id": 20,
+      "id": 24,
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 64,
         "w": 12,
         "h": 8
       }
@@ -1050,10 +1252,10 @@
         "showHeader": true,
         "cellHeight": "sm"
       },
-      "id": 21,
+      "id": 25,
       "gridPos": {
         "x": 12,
-        "y": 56,
+        "y": 64,
         "w": 12,
         "h": 8
       }

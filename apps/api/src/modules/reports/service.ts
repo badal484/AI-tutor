@@ -142,10 +142,11 @@ export class ReportsService {
 
   /** PUT /v1/sessions/:id/rating: was this lesson helpful? The latest answer wins (the canary guard reads it). */
   async rateSession(userId: string, sessionId: string, input: z.infer<typeof SessionRatingSchema>) {
-    const s = await one<{ status: string }>(this.db, "select status from sessions where id = $1 and user_id = $2", [
-      sessionId,
-      userId,
-    ]);
+    const s = await one<{ status: string }>(
+      this.db,
+      "select status from sessions where id = $1 and user_id = $2",
+      [sessionId, userId],
+    );
     if (!s) throw new ApiError(404, "session_not_found", "Lesson not found");
     if (s.status !== "ended") throw new ApiError(409, "session_not_ended", "Rate a lesson once it has ended");
     await this.db.query(

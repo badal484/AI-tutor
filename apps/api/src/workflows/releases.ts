@@ -1,6 +1,7 @@
 import { runNightlyEval } from "../modules/evals/nightly.js";
 import { GateService } from "../modules/releases/gate.js";
 import { runCanaryGuard } from "../modules/releases/guard.js";
+import { runShadowGuard } from "../modules/releases/shadow.js";
 import type { JobInput, WorkflowDef } from "../platform/jobs.js";
 import type { WorkflowDeps } from "./deps.js";
 
@@ -29,6 +30,25 @@ export function releaseWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
       concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
       crons: ["5 * * * *"],
       run: () => runCanaryGuard({ db: d.db, notifier: d.notifier, now: d.now, alertEmail: d.opsAlertEmail }),
+    },
+    {
+      // Every hour at :15: compare each scoring release in shadow with stable; after 7 days promote it
+      // (live.json points at its models) or roll it back.
+      name: "shadow_guard",
+      idemKey: () => hourKey(d.now()),
+      retries: 2,
+      timeoutSeconds: 600,
+      concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
+      crons: ["15 * * * *"],
+      run: () =>
+        runShadowGuard({
+          db: d.db,
+          notifier: d.notifier,
+          now: d.now,
+          calibrations: d.calibrations,
+          alertEmail: d.opsAlertEmail,
+          onPromoted: d.reloadScoring,
+        }),
     },
     {
       // Every hour at :35: a release that has waited a day for its offline gate result becomes gate_error.

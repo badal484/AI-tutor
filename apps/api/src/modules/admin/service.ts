@@ -11,6 +11,7 @@ import type { BillingService } from "../billing/service.js";
 import type { ConfigRegistry } from "../config/registry.js";
 import type { StorageProvider } from "../storage/types.js";
 import type { UsageService } from "../usage/service.js";
+import { calibrationIds } from "../assessment/calibration/model.js";
 
 const band = z.number().min(0).max(9).multipleOf(0.5);
 
@@ -360,6 +361,13 @@ export class AdminService {
   }
 
   async proposeRelease(actor: Actor, body: z.infer<typeof ReleaseSchema>) {
+    if (body.kind === "calibration" && !calibrationIds(body.to_version)) {
+      throw new ApiError(
+        422,
+        "bad_calibration_version",
+        "A calibration release's new version lists the model ids, one per criterion, such as cal_fc_ab12,cal_lr_cd34",
+      );
+    }
     return this.d.db.tx(async (q) => {
       const id = newId();
       const row = await one(
@@ -373,7 +381,8 @@ export class AdminService {
           body.from_version,
           body.to_version,
           body.rationale,
-          body.canary_pct ?? 10,
+          // A calibration release runs in shadow, so it has no canary share.
+          body.kind === "calibration" ? 0 : (body.canary_pct ?? 10),
           randomBytes(8).toString("hex"),
         ],
       );
@@ -390,7 +399,10 @@ export class AdminService {
     });
   }
 
-  /** Approving starts the canary: it needs a passed gate and a second factor within 15 minutes. */
+  /**
+   * Approving starts the canary, or for a calibration release the 7-day shadow (LLD shadow and canary):
+   * it needs a passed gate and a second factor within 15 minutes.
+   */
   async approveRelease(actor: Actor, id: string, nowS = this.d.now().getTime() / 1000) {
     requireRecentMfa(actor as UserPrincipal, 15 * 60, nowS);
     return this.d.db
@@ -414,9 +426,9 @@ export class AdminService {
           );
         const after = await one(
           q,
-          `update releases set status = 'canary', approved_by = $2, approved_at = $3, started_at = $3, updated_at = now()
+          `update releases set status = $4, approved_by = $2, approved_at = $3, started_at = $3, updated_at = now()
          where id = $1 returning *`,
-          [id, actor.userId, this.d.now()],
+          [id, actor.userId, this.d.now(), before.kind === "calibration" ? "shadow" : "canary"],
         );
         await audit(q, {
           actor: actor.userId,

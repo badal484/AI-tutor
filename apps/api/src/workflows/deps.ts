@@ -1,5 +1,6 @@
 import type { Db, Queryable } from "../db/db.js";
 import type { PublishedAgreement } from "../modules/assessment/aggregate.js";
+import type { CalibrationRegistry } from "../modules/assessment/calibration/model.js";
 import type { PipelineDeps } from "../modules/assessment/pipeline.js";
 import type { JsonLlm } from "../modules/assessment/providers/types.js";
 import type { LessonPlanner } from "../modules/content/planner.js";
@@ -71,6 +72,13 @@ export interface WorkflowDeps {
   appUrl: string;
   /** The nightly evaluator's model; none without GEMINI_API_KEY, and the job then does nothing. */
   evaluator?: JsonLlm | null;
+  /**
+   * The calibration model files (CALIBRATION_DIR), for shadow scoring and promotion. Without it a
+   * calibration release in shadow scores nothing and is never promoted.
+   */
+  calibrations?: CalibrationRegistry;
+  /** Drops the cached scoring pipeline, so the next answer reads live.json again. */
+  reloadScoring?: () => void;
   /** Rollback and promotion notices from the canary guard (OPS_ALERT_EMAIL). */
   opsAlertEmail?: string;
   now: () => Date;

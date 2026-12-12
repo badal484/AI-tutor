@@ -219,6 +219,16 @@ describe("graders and admins", () => {
           { ...base, id: "r1", to_version: "2", status: "gating", gate_results: null },
           {
             ...base,
+            id: "r3",
+            kind: "calibration",
+            target: "scoring",
+            to_version: "cal_fc_ab12",
+            canary_pct: 0,
+            status: "shadow",
+            gate_results: { passed: true },
+          },
+          {
+            ...base,
             id: "r2",
             to_version: "3",
             status: "rejected",
@@ -238,6 +248,8 @@ describe("graders and admins", () => {
     expect(screen.getByText("evaluator pass rate: 84.0% vs stable 90.0%")).toBeTruthy();
     expect(screen.queryByText(/unsafe candidate/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Approve and start" })).toBeNull();
+    expect(screen.getByText("Shadow for 7 days: learners see only stable scores")).toBeTruthy();
+    expect(screen.getAllByText(/^Canary/)).toHaveLength(2);
   });
 
   it("asks for a fresh code before approving a release, then approves it", async () => {

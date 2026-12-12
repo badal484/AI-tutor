@@ -326,6 +326,47 @@ describe("admin releases", () => {
       "release.rolled_back",
     ]);
   });
+
+  it("starts an approved calibration release in shadow, not canary", async () => {
+    tc = await makeCore();
+    const admin = await staff("admin");
+    const propose = (to_version: string) =>
+      request(tc!.app).post("/admin/releases").set(admin.auth).send({
+        kind: "calibration",
+        target: "scoring",
+        from_version: "provisional",
+        to_version,
+        rationale: "Refit on the first 300 grades",
+        canary_pct: 25,
+      });
+    const bad = await propose("v2").expect(422);
+    expect(bad.body.error.code).toBe("bad_calibration_version");
+    const rel = await propose("cal_fc_ab12,cal_pron_cd34").expect(201);
+    expect(rel.body).toMatchObject({ status: "gating", canary_pct: 0 });
+    await request(tc.app)
+      .post(`/internal/gate/${rel.body.id}/result`)
+      .set({ authorization: `Bearer ${signServiceToken(SERVICE_SECRET, { sid: GATE_SID, epoch: null })}` })
+      .send({
+        suite: "scoring",
+        runner: "eval-cli",
+        engine: "e2",
+        split: "locked",
+        within_half: { base: 0.8, candidate: 0.82 },
+        harness: { passed: true, checks: [] },
+      })
+      .expect(200);
+    const live = await request(tc.app)
+      .post(`/admin/releases/${rel.body.id}/approve`)
+      .set(admin.auth)
+      .expect(200);
+    expect(live.body).toMatchObject({ status: "shadow", approved_by: admin.id });
+    const back = await request(tc.app)
+      .post(`/admin/releases/${rel.body.id}/rollback`)
+      .set(admin.auth)
+      .send({ reason: "Graders disagree" })
+      .expect(200);
+    expect(back.body.status).toBe("rolled_back");
+  });
 });
 
 describe("admin grading", () => {
