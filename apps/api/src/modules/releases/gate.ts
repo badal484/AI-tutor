@@ -190,7 +190,7 @@ export class GateService {
     const configs: { mode: Mode; base: RuntimeConfig; candidate: RuntimeConfig }[] = [];
     for (const mode of modes) {
       const base = await stableConfig(this.d.db, mode);
-      configs.push({ mode, base, candidate: applyRelease(base, rel) });
+      configs.push({ mode, base, candidate: applyRelease(base, rel, mode) });
     }
     return {
       release: {

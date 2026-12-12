@@ -130,16 +130,20 @@ describe("config registry", () => {
   });
 
   it("applies a prompt release and the kill switches", async () => {
-    const cfg = applyRelease(DEFAULT_RUNTIME.ielts_coach, {
-      id: "r1",
-      kind: "prompt",
-      target: "prompt:tutor_live",
-      from_version: "1",
-      to_version: "2",
-      status: "canary",
-      canary_pct: 100,
-      salt: "x",
-    });
+    const cfg = applyRelease(
+      DEFAULT_RUNTIME.ielts_coach,
+      {
+        id: "r1",
+        kind: "prompt",
+        target: "prompt:tutor_live",
+        from_version: "1",
+        to_version: "2",
+        status: "canary",
+        canary_pct: 100,
+        salt: "x",
+      },
+      "ielts_coach",
+    );
     expect(cfg).toMatchObject({ prompt_version: 2, release_variant: "canary:r1" });
     await db.query(
       `insert into feature_flags (key, rule) values ('kill:llm:gemini', '{"on": true}'), ('kill:stt:flux', '{"on": true}')`,
@@ -147,6 +151,27 @@ describe("config registry", () => {
     const reg = new ConfigRegistry(db);
     const live = await reg.resolve("u1", "ielts_coach");
     expect(live).toMatchObject({ llm_primary: "gpt-4o-mini", stt: "deepgram:nova-3", eager_eot: false });
+  });
+
+  it("applies a lesson-type release to that lesson type only", () => {
+    const rel = {
+      id: "r2",
+      kind: "policy" as const,
+      target: "policy:correction:everyday",
+      from_version: "{}",
+      to_version: '{"explicit_min_severity":3}',
+      status: "canary",
+      canary_pct: 100,
+      salt: "x",
+    };
+    expect(applyRelease(DEFAULT_RUNTIME.everyday, rel, "everyday").correction_policy).toMatchObject({
+      explicit_min_severity: 3,
+    });
+    expect(applyRelease(DEFAULT_RUNTIME.ielts_coach, rel, "ielts_coach")).toBe(DEFAULT_RUNTIME.ielts_coach);
+    const all = { ...rel, target: "policy:correction" };
+    expect(applyRelease(DEFAULT_RUNTIME.ielts_coach, all, "ielts_coach").correction_policy).toMatchObject({
+      explicit_min_severity: 3,
+    });
   });
 
   it("picks the region for the learner's country, or the default", () => {

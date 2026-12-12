@@ -1,6 +1,7 @@
 import { runNightlyEval } from "../modules/evals/nightly.js";
 import { GateService } from "../modules/releases/gate.js";
 import { runCanaryGuard } from "../modules/releases/guard.js";
+import { runProposeChanges } from "../modules/releases/propose.js";
 import { runShadowGuard } from "../modules/releases/shadow.js";
 import type { JobInput, WorkflowDef } from "../platform/jobs.js";
 import type { WorkflowDeps } from "./deps.js";
@@ -48,6 +49,24 @@ export function releaseWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
           calibrations: d.calibrations,
           alertEmail: d.opsAlertEmail,
           onPromoted: d.reloadScoring,
+        }),
+    },
+    {
+      // Mondays 03:30 IST: group last week's failed checks and disliked corrections, and draft a
+      // release for each group big enough to matter. A person finishes and sends each draft to the gate.
+      name: "propose_changes",
+      idemKey: () => dayKey(d.now()),
+      retries: 2,
+      timeoutSeconds: 1800,
+      concurrency: { expression: "'global'", maxRuns: 1, strategy: "CANCEL_IN_PROGRESS" },
+      crons: ["0 22 * * 0"],
+      run: () =>
+        runProposeChanges({
+          db: d.db,
+          llm: d.evaluator ?? null,
+          notifier: d.notifier,
+          alertEmail: d.opsAlertEmail,
+          now: d.now,
         }),
     },
     {
