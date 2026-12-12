@@ -138,7 +138,7 @@ export async function readDbSnapshot(src: DbGaugeSource): Promise<DbSnapshot> {
   const scores = await q.query<{ pending: number; total: number }>(
     `select count(*) filter (where status = 'pending' and created_at < $1)::int as pending,
             count(*) filter (where created_at >= $2)::int as total
-       from assessments`,
+       from assessments where score->>'shadow_release' is null`,
     [new Date(now.getTime() - SCORE_PENDING_AFTER_MIN * 60_000), new Date(now.getTime() - 86_400_000)],
   );
   const jobs = await q.query<{ workflow: string; seconds: number }>(

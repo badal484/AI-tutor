@@ -8,7 +8,8 @@ const LIVE = new Set(["approved", "shadow", "canary", "promoted"]);
 /**
  * Prompt, setting, calibration and policy releases. A new release goes to the offline eval gate first;
  * it can be approved only once the gate passed, and approving needs a fresh authenticator code. A live
- * release can be rolled back; the hourly canary guard also rolls back or promotes on its own.
+ * release can be rolled back; the hourly canary guard (or, for a calibration, the shadow guard after its
+ * 7 days in shadow) also rolls back or promotes on its own.
  */
 export function Releases() {
   const { api } = useStaff();
@@ -94,7 +95,11 @@ function ReleaseCard({ r, onDone }: { r: Release; onDone: () => void }) {
                 ? "Eval gate running"
                 : "No eval result"}
         </span>
-        {r.canary_pct !== null && <span className="muted">Canary {r.canary_pct}%</span>}
+        {r.kind === "calibration" ? (
+          <span className="muted">Shadow for 7 days: learners see only stable scores</span>
+        ) : (
+          r.canary_pct !== null && <span className="muted">Canary {r.canary_pct}%</span>
+        )}
         {r.approved_at && <span className="muted">Approved {when(r.approved_at)}</span>}
       </p>
       {(failedChecks.length > 0 || r.gate_results?.error) && (
@@ -177,7 +182,7 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         from_version: f.from_version.trim(),
         to_version: f.to_version.trim(),
         rationale: f.rationale.trim(),
-        canary_pct: Number(f.canary),
+        ...(calibration ? {} : { canary_pct: Number(f.canary) }),
       });
       onDone();
     } catch (err) {
@@ -185,6 +190,7 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
       setBusy(false);
     }
   };
+  const calibration = f.kind === "calibration";
   const ready =
     f.target.trim() && f.from_version.trim() && f.to_version.trim() && f.rationale.trim().length >= 3;
   return (
@@ -210,20 +216,27 @@ function Propose({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         </label>
         <label>
           To version
-          <input value={f.to_version} onChange={set("to_version")} />
+          <input
+            value={f.to_version}
+            placeholder={calibration ? "cal_fc_ab12,cal_lr_cd34" : undefined}
+            onChange={set("to_version")}
+          />
         </label>
-        <label>
-          Canary share (%)
-          <input type="number" min={0} max={100} value={f.canary} onChange={set("canary")} />
-        </label>
+        {!calibration && (
+          <label>
+            Canary share (%)
+            <input type="number" min={0} max={100} value={f.canary} onChange={set("canary")} />
+          </label>
+        )}
       </div>
       <label>
         Why
         <textarea rows={3} maxLength={2000} value={f.rationale} onChange={set("rationale")} />
       </label>
       <p className="small muted">
-        The offline eval gate runs on its own once you propose: replayed answers and test personas for a
-        prompt, setting or policy, or the locked scoring set for a calibration.
+        {calibration
+          ? "For a calibration, the new version is the model ids that npm run calibrate prints. The locked scoring set is the gate; once approved it scores every answer in shadow for 7 days, and learners see stable scores until it is promoted."
+          : "The offline eval gate runs on its own once you propose: replayed answers and test personas for a prompt, setting or policy."}
       </p>
       <Alert error={error} />
       <div className="actions">

@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { clampBand, roundHalf, roundHalfUp } from "../../../lib/bands.js";
-import { readJsonOrNull } from "../../../lib/fsutil.js";
+import { readJsonOrNull, writeJsonAtomic } from "../../../lib/fsutil.js";
 import { shortHash } from "../../../lib/hash.js";
 import type { Criterion } from "../types.js";
 import { fitIsotonic, predictIsotonic, type IsotonicModel } from "./isotonic.js";
@@ -163,6 +163,35 @@ export class CalibrationRegistry {
     return out;
   }
 
+  /** The models a calibration release names, read from models/<id>.json; throws when one is missing. */
+  async models(ids: string[]): Promise<Partial<Record<Criterion, CalibrationModel>>> {
+    const out: Partial<Record<Criterion, CalibrationModel>> = {};
+    for (const id of ids) {
+      let m = this.cache.get(id);
+      if (!m) {
+        const read = await readJsonOrNull<CalibrationModel>(join(this.dir, "models", `${id}.json`));
+        if (!read) throw new Error(`calibration model ${id} is missing from ${this.dir}/models`);
+        this.cache.set(id, (m = read));
+      }
+      out[m.criterion] = m;
+    }
+    return out;
+  }
+
+  /** Point live.json at these models, keeping the other criteria as they are (shadow promotion). */
+  async promote(
+    models: Partial<Record<Criterion, CalibrationModel>>,
+  ): Promise<Partial<Record<Criterion, string>>> {
+    const pointer =
+      (await readJsonOrNull<Partial<Record<Criterion, string>>>(join(this.dir, "live.json"))) ?? {};
+    for (const [crit, m] of Object.entries(models) as [Criterion, CalibrationModel][]) pointer[crit] = m.id;
+    await writeJsonAtomic(join(this.dir, "live.json"), pointer);
+    return pointer;
+  }
+
+  /** Model files never change once written (the id is a hash of the fit), so they are cached. */
+  private readonly cache = new Map<string, CalibrationModel>();
+
   async list(): Promise<string[]> {
     try {
       return (await readdir(join(this.dir, "models")))
@@ -172,4 +201,14 @@ export class CalibrationRegistry {
       return [];
     }
   }
+}
+
+/** A calibration release's to_version: the new model ids, comma separated, one per criterion. */
+export const CALIBRATION_VERSION = /^cal_(fc|lr|gra|pron)_[a-z0-9]+(,cal_(fc|lr|gra|pron)_[a-z0-9]+)*$/;
+
+export function calibrationIds(toVersion: string): string[] | null {
+  if (!CALIBRATION_VERSION.test(toVersion)) return null;
+  const ids = toVersion.split(",");
+  const crits = ids.map((id) => id.split("_")[1]);
+  return new Set(crits).size === crits.length ? ids : null;
 }

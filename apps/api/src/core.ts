@@ -38,6 +38,7 @@ import { type LearnerMemoryHook, type PaymentsHook, type WorkflowDeps } from "./
 import { buildWorkflows, EVENT_ROUTES } from "./workflows/index.js";
 import { LangfuseTraceStore, type TraceStore } from "./platform/langfuse.js";
 import { noEvents, PostHogEvents, type ProductEvents } from "./platform/analytics.js";
+import { CalibrationRegistry } from "./modules/assessment/calibration/model.js";
 
 /** Everything the product API needs beyond the pilot: database, services, jobs and the outbox. */
 export interface Core {
@@ -61,6 +62,9 @@ export interface Core {
   dispatcher: OutboxDispatcher;
   close(): Promise<void>;
 }
+
+/** How long a built scoring pipeline is used before live.json and the prompts are read again. */
+const PIPELINE_TTL_MS = 5 * 60_000;
 
 export interface CoreOverrides {
   db?: Db;
@@ -134,22 +138,37 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     o.notifier ??
     (env.RESEND_API_KEY ? new ResendNotifier(env.RESEND_API_KEY, env.EMAIL_FROM) : new LogNotifier());
 
-  let pipelineCache: Promise<Omit<PipelineDeps, "steps">> | null = null;
+  // The pipeline is rebuilt every few minutes, so a calibration the shadow guard promoted (or a new
+  // live.json) reaches every process without a restart. A failed rebuild keeps the last good one.
+  type Built = Omit<PipelineDeps, "steps">;
+  let cached: { at: number; p: Promise<Built> } | null = null;
+  let engine: string | null = null;
   const pipeline =
     o.pipeline ??
-    (() =>
-      (pipelineCache ??= buildPipeline(env, c.store)
+    (() => {
+      const t = Date.now();
+      if (cached && t - cached.at < PIPELINE_TTL_MS) return cached.p;
+      const prev = cached;
+      const p = buildPipeline(env, c.store)
         .then(({ steps: _steps, ...rest }) => rest)
         .catch((err: unknown) => {
-          pipelineCache = null;
+          if (prev) {
+            logger.warn({ err }, "scoring pipeline reload failed; keeping the previous one");
+            return prev.p;
+          }
+          cached = null;
           throw err;
-        })));
-  let engine: string | null = null;
-  pipeline()
-    .then((p) => (engine = engineVersions(p).engineVersion))
-    .catch((err: unknown) =>
-      logger.warn({ err }, "scoring pipeline not ready; sessions start without an engine version"),
-    );
+        });
+      cached = { at: t, p };
+      return p;
+    });
+  const refreshEngine = () =>
+    pipeline()
+      .then((p) => (engine = engineVersions(p).engineVersion))
+      .catch((err: unknown) =>
+        logger.warn({ err }, "scoring pipeline not ready; sessions start without an engine version"),
+      );
+  void refreshEngine();
 
   const sessions = new SessionsService({
     db,
@@ -162,7 +181,10 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     storage: c.storage,
     serviceSecret: env.INTERNAL_SERVICE_SECRET,
     agentName: env.LIVEKIT_AGENT_NAME,
-    engineVersion: () => engine,
+    engineVersion: () => {
+      void refreshEngine();
+      return engine;
+    },
     now,
   });
   const reports = new ReportsService(db, now);
@@ -199,6 +221,11 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     events,
     appUrl: env.APP_URL,
     opsAlertEmail: env.OPS_ALERT_EMAIL,
+    calibrations: new CalibrationRegistry(resolve(env.CALIBRATION_DIR)),
+    reloadScoring: () => {
+      cached = null;
+      void refreshEngine();
+    },
     evaluator: o.evaluator !== undefined ? o.evaluator : gemini(env.EVAL_LLM_MODEL),
     now,
   };

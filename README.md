@@ -155,7 +155,7 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `METRICS_TOKEN`, `METRICS_PORT`                                                                                 | the scrape token for `/metrics`; the worker's metrics port   | monitoring                  |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` (API, worker and agent)                                    | error reports to Sentry, with personal data stripped         | optional                    |
 | `OPS_ALERT_EMAIL` (worker)                                                                                      | canary rollback and promotion notices                        | optional                    |
-| `EVAL_LLM_MODEL` (worker)                                                                                       | the nightly evaluator's Gemini model (uses `GOOGLE_API_KEY`) | optional                    |
+| `EVAL_LLM_MODEL` (worker)                                                                                       | the nightly evaluator's Gemini model (uses `GEMINI_API_KEY`) | optional                    |
 | `OTLP_TRACES_URL`, `OTLP_TRACES_HEADERS` (API, worker and agent)                                                | traces to Grafana Tempo (or any OTLP/HTTP backend)           | optional                    |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (API, worker and agent)                       | LLM call spans to Langfuse; deleted with the learner         | optional                    |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` (API and worker)                                                              | product events to PostHog (US host by default)               | optional                    |
@@ -212,7 +212,8 @@ for running it on an emulator or a phone. Its settings are `API_URL`, `SUPABASE_
    what changed.
 4. **Calibrate.** `npm run calibrate -- --promote` fits one isotonic curve per criterion on the
    train split and sizes the confidence intervals; then `npm run score -- --all` again (no provider
-   calls, only the bands change).
+   calls, only the bands change). Once learners are using the app, leave out `--promote` and ship the
+   printed version as a calibration release instead (see the release loop below).
 5. **Evaluate.** `npm run eval -- --split locked --publish` writes a JSON and a Markdown report under
    `apps/api/data/reports/` and the published agreement the public gate reads.
 
@@ -376,7 +377,21 @@ than 50 judged replies. Run it on a schedule (every 15 minutes, say) from the ag
 (within-half agreement may drop by at most 10 points, and the harness's own checks must pass). A release
 with no gate result after a day becomes `gate_error`; `OPS_ALERT_EMAIL` hears every gate result.
 
-An approved release goes to a canary share of learners (sticky by learner). Every hour
+An approved calibration release runs in shadow for 7 days instead of a canary. Every live answer is
+scored by stable and by the candidate; the candidate's row has its own engine version and status
+`superseded`, so learners see only stable scores, and because the transcript, pronunciation and rubric
+results are stored per answer only the calibration step runs again (no provider calls). Its new version
+is the model ids that `npm run calibrate` prints (`cal_fc_…,cal_lr_…`), and the model files must be in
+`CALIBRATION_DIR`, which the API and the worker share. 5% of shadow-scored answers with kept audio from
+learners who allowed model improvement go to the Grading page. The hourly `shadow_guard` job records the
+mean shift from stable per criterion and both versions' agreement with those grades; after 7 days it
+promotes the release (`live.json` points at its models and every process reads it within 5 minutes)
+when every criterion moved less than a quarter band on average and its agreement within half a band is
+at least stable's, and rolls it back otherwise. With fewer than 100 scored or 30 graded answers it stays
+in shadow and emails `OPS_ALERT_EMAIL` once. Earlier answers keep their scores; rescore them with
+`npm run score -- --all` if you want old reports on the new calibration.
+
+Any other approved release goes to a canary share of learners (sticky by learner). Every hour
 the `canary_guard` job compares the canary with stable sessions in the same modes, from the start of
 the canary: score disputes, lessons left in the first two minutes, thumbs down on a lesson, "that wasn't
 wrong" on corrections and cut-offs, each with a sequential test that stays valid however often it looks
@@ -394,8 +409,8 @@ learner's chosen English kept, the mode's rules, and safety. Results go to `eval
 `eval_findings_total` metric by release variant, so a canary that drifts shows up the next morning. A
 failed safety check waits on the admin console's Findings page, where an admin reads the lesson and
 confirms or dismisses it; only a confirmed one counts for the canary guard's safety rollback.
-`EVAL_LLM_MODEL` picks the evaluator (default `gemini-2.5-flash`), and without `GOOGLE_API_KEY` the
-job does nothing.
+`EVAL_LLM_MODEL` picks the evaluator (default `gemini-2.5-flash`), and without the worker's
+`GEMINI_API_KEY` the job does nothing.
 
 **Traces.** The API, the worker and the agent write OpenTelemetry spans and send them when
 `OTLP_TRACES_URL` (Grafana Tempo) or the Langfuse keys are set; without either, tracing costs nothing.
