@@ -3,6 +3,7 @@ import { ConfigError } from "../../lib/errors.js";
 import { shortHash } from "../../lib/hash.js";
 import { realSleep, withRetry, type RetryPolicy, type Sleep } from "../../lib/retry.js";
 import { parseWav } from "../../lib/wav.js";
+import { annotate, inSpan } from "../../platform/tracing.js";
 import { applyCalibration, type CalibrationModel } from "./calibration/model.js";
 import { computeFeatures, FEATURES_VERSION } from "./features/index.js";
 import { lexiconFingerprint, type CefrLexicon } from "./features/lexicon.js";
@@ -130,17 +131,21 @@ export async function scoreAnswer(deps: PipelineDeps, input: ScoreInput): Promis
   const now = deps.now ?? (() => new Date());
   const flags: string[] = [];
 
-  const step = async <T>(name: Step, fn: () => Promise<T>): Promise<T> => {
-    const done = await deps.steps.get<T>(input.answerId, stepKeys[name]);
-    if (done !== null) return done;
-    try {
-      const out = await fn();
-      await deps.steps.save(input.answerId, stepKeys[name], out);
-      return out;
-    } catch (err) {
-      throw new StepFailure(name, err);
-    }
-  };
+  annotate({ engine_version: engineVersion });
+  // One child span per step; a step reused from an earlier attempt shows as cached.
+  const step = <T>(name: Step, fn: () => Promise<T>): Promise<T> =>
+    inSpan(`score.${name}`, { attributes: { step: name } }, async (span) => {
+      const done = await deps.steps.get<T>(input.answerId, stepKeys[name]);
+      span.setAttribute("cached", done !== null);
+      if (done !== null) return done;
+      try {
+        const out = await fn();
+        await deps.steps.save(input.answerId, stepKeys[name], out);
+        return out;
+      } catch (err) {
+        throw new StepFailure(name, err);
+      }
+    });
 
   try {
     parseWav(input.wav); // corrupt audio fails here, before any provider is paid

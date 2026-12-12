@@ -34,6 +34,7 @@ import { OutboxDispatcher } from "./platform/dispatcher.js";
 import { InlineQueue, type JobInput, type JobQueue, type WorkflowDef } from "./platform/jobs.js";
 import { type LearnerMemoryHook, type PaymentsHook, type WorkflowDeps } from "./workflows/deps.js";
 import { buildWorkflows, EVENT_ROUTES } from "./workflows/index.js";
+import { LangfuseTraceStore, type TraceStore } from "./platform/langfuse.js";
 
 /** Everything the product API needs beyond the pilot: database, services, jobs and the outbox. */
 export interface Core {
@@ -70,6 +71,8 @@ export interface CoreOverrides {
   payments?: PaymentsHook;
   /** Payment providers or a fetch to use in place of the real ones. */
   billing?: BillingOverrides;
+  /** Where LLM traces are deleted with a learner (tests pass a fake). */
+  traces?: TraceStore;
   queue?: (db: Db, defs: WorkflowDef<JobInput>[]) => JobQueue;
   now?: () => Date;
 }
@@ -168,6 +171,11 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     billing,
     notifier,
     published: () => loadPublished(env.CALIBRATION_DIR),
+    traces:
+      o.traces ??
+      (env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY
+        ? new LangfuseTraceStore(env.LANGFUSE_PUBLIC_KEY, env.LANGFUSE_SECRET_KEY, env.LANGFUSE_BASE_URL)
+        : undefined),
     appUrl: env.APP_URL,
     now,
   };

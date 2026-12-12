@@ -47,6 +47,8 @@ export function initErrorReporting(env: {
       environment: env.SENTRY_ENVIRONMENT ?? "production",
       ...(env.SENTRY_RELEASE ? { release: env.SENTRY_RELEASE } : {}),
       tracesSampleRate: 0,
+      // Traces go through our own OpenTelemetry provider (platform/tracing); Sentry only reports errors.
+      enableOpenTelemetrySetup: false,
       initialScope: { tags: { service: "agent" } },
       dataCollection: {
         userInfo: false,

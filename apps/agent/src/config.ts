@@ -28,6 +28,13 @@ const EnvSchema = z.object({
   SENTRY_DSN: z.string().optional(),
   SENTRY_ENVIRONMENT: z.string().optional(),
   SENTRY_RELEASE: z.string().optional(),
+  /** Traces (optional): OTLP/HTTP traces URL (Grafana Tempo) and "Name=value" header pairs. */
+  OTLP_TRACES_URL: z.string().optional(),
+  OTLP_TRACES_HEADERS: z.string().optional(),
+  /** Langfuse (optional): receives the LLM call spans only. */
+  LANGFUSE_PUBLIC_KEY: z.string().optional(),
+  LANGFUSE_SECRET_KEY: z.string().optional(),
+  LANGFUSE_BASE_URL: z.string().optional(),
 });
 export type AgentEnv = z.infer<typeof EnvSchema>;
 

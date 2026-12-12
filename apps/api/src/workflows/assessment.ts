@@ -21,6 +21,8 @@ import { TAXONOMY_BY_KEY } from "../modules/content/taxonomy.js";
 import { emit } from "../platform/outbox.js";
 import { RetryLater, type JobInput, type WorkflowDef } from "../platform/jobs.js";
 import type { WorkflowDeps } from "./deps.js";
+import { annotate, withTraceTags } from "../platform/tracing.js";
+import { shortHash } from "../lib/hash.js";
 
 /** assessment_steps as the pipeline's step store, so a retried score_answer skips finished steps. */
 export class PgStepStore implements StepStore {
@@ -67,6 +69,13 @@ export async function scoreTurn(d: WorkflowDeps, turnId: string, opts: { superse
     [turnId],
   );
   if (!turn) throw new NonRetryableError(`turn ${turnId} not found`);
+  // The rubric's llm.call span carries the learner's hash, so deleting the learner finds it in Langfuse.
+  return withTraceTags({ sessionId: turn.session_id, userIdHash: shortHash(turn.user_id) }, () =>
+    scoreLoadedTurn(d, turn, opts),
+  );
+}
+
+async function scoreLoadedTurn(d: WorkflowDeps, turn: TurnForScoring, opts: { supersede?: boolean }) {
   if (!turn.scoreable) return { skipped: "not_scoreable" };
   const steps = new PgStepStore(d.db);
   const deps: PipelineDeps = { ...(await d.pipeline()), steps };
@@ -282,6 +291,7 @@ export async function writeReport(d: WorkflowDeps, q: Queryable, sessionId: stri
      returning report_version, status`,
     [sessionId, input.session.user_id, status, json(body), bump ? 1 : 0],
   );
+  annotate({ report_version: r!.report_version, partial: status === "partial" });
   return { status, version: r!.report_version, body, input };
 }
 

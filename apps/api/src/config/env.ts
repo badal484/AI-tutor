@@ -125,6 +125,13 @@ const EnvSchema = z.object({
   SENTRY_DSN: optionalString,
   SENTRY_ENVIRONMENT: optionalString,
   SENTRY_RELEASE: optionalString,
+  // Traces. OTLP_TRACES_URL is a full OTLP/HTTP traces URL (Grafana Tempo); OTLP_TRACES_HEADERS is
+  // "Name=value" pairs separated by commas. Langfuse receives the LLM spans only. Both are optional.
+  OTLP_TRACES_URL: optionalString,
+  OTLP_TRACES_HEADERS: optionalString,
+  LANGFUSE_PUBLIC_KEY: optionalString,
+  LANGFUSE_SECRET_KEY: optionalString,
+  LANGFUSE_BASE_URL: optionalString,
 
   FFMPEG_PATH: z.string().default("ffmpeg"),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(25),

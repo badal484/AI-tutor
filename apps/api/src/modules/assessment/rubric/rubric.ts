@@ -206,6 +206,7 @@ export async function runRubric(
     user,
     schemaName: "ielts_speaking_rubric",
     jsonSchema: RUBRIC_JSON_SCHEMA,
+    promptVersion: deps.prompt.version,
   };
   const attempt = async (llm: JsonLlm): Promise<RubricResult> => {
     const raw = await withRetry(

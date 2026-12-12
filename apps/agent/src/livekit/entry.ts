@@ -15,6 +15,7 @@ import { TurnRecorder } from "../core/recorder.js";
 import { realScheduler } from "../core/timers.js";
 import { EmptySchema, FlagErrorSchema, TOOL_DESCRIPTIONS } from "../core/tools.js";
 import { reportError } from "../errors.js";
+import { SessionTrace } from "../tracing.js";
 import { buildModels } from "./models.js";
 
 const INSTRUCTIONS_ID = "lk.agent_task.instructions";
@@ -59,7 +60,12 @@ function recordLearner(track: RemoteTrack, recorder: TurnRecorder, log: Log): vo
   })();
 }
 
-export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Promise<void> {
+export async function runSession(
+  ctx: JobContext,
+  env: AgentEnv,
+  vad: VAD,
+  flushTraces: () => Promise<void> = async () => undefined,
+): Promise<void> {
   const log: Log = (msg, extra) => lkLog().info({ ...extra }, msg);
   let sessionId: string;
   try {
@@ -94,6 +100,19 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
     if (pub.track) subscribe(pub.track as RemoteTrack, participant);
 
   const models = buildModels(b, env, vad);
+  const llms = (models.llm as unknown as { llms?: unknown[] }).llms;
+  const sessionTrace = new SessionTrace({
+    sessionId,
+    userId: b.user_id,
+    mode: b.mode,
+    releaseVariant: b.runtime_config.release_variant,
+    promptName: b.runtime_config.prompt_name,
+    promptVersion: b.runtime_config.prompt_version,
+    region: env.AGENT_REGION,
+    resumed: b.resume_idx > 0 || (typeof b.fsm_state.state === "string" && b.fsm_state.state !== "intro"),
+    sttProvider: providerName(models.stt.sttInstances[0]),
+    llmProvider: llms?.[0] ? providerName(llms[0]) : b.runtime_config.llm_primary,
+  });
   const agent = new TutorAgent({
     instructions: "You are a friendly AI English tutor.",
     tools: {
@@ -147,18 +166,26 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
   );
 
   // Fallback switches and provider errors feed the API's metrics (LLD observability).
-  const watchFallback = (adapter: "stt" | "llm" | "tts", source: unknown, primary: unknown) => {
+  const watchFallback = (
+    adapter: "stt" | "llm" | "tts",
+    source: unknown,
+    instances: unknown[] | undefined,
+  ) => {
+    const [primary, fallback] = instances ?? [];
     (source as NodeJS.EventEmitter).on?.(
       `${adapter}_availability_changed`,
       (ev: Record<string, unknown> & { available: boolean }) => {
-        if (!ev.available && ev[adapter] === primary)
-          void api.signal({ kind: "fallback", adapter, provider: providerName(ev[adapter]) });
+        if (ev[adapter] !== primary) return;
+        if (!ev.available) void api.signal({ kind: "fallback", adapter, provider: providerName(primary) });
+        // Later turn spans name the provider that actually answered.
+        if (adapter !== "tts")
+          sessionTrace.setProvider(adapter, providerName(ev.available || !fallback ? primary : fallback));
       },
     );
   };
-  watchFallback("stt", models.stt, models.stt.sttInstances[0]);
-  watchFallback("llm", models.llm, (models.llm as unknown as { llms?: unknown[] }).llms?.[0]);
-  watchFallback("tts", models.tts, (models.tts as unknown as { ttsInstances?: unknown[] }).ttsInstances?.[0]);
+  watchFallback("stt", models.stt, models.stt.sttInstances);
+  watchFallback("llm", models.llm, llms);
+  watchFallback("tts", models.tts, (models.tts as unknown as { ttsInstances?: unknown[] }).ttsInstances);
 
   const voiceIo: Voice = {
     say: async (text, o) => {
@@ -191,14 +218,16 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
     scheduler: realScheduler,
     opus: env.TURN_AUDIO_OPUS,
     log,
+    trace: sessionTrace,
     summarizer: {
-      summarize: async (prompt) => {
-        const ctxS = new llm.ChatContext();
-        ctxS.addMessage({ role: "user", content: prompt });
-        let out = "";
-        for await (const chunk of models.llm.chat({ chatCtx: ctxS })) out += chunk.delta?.content ?? "";
-        return out;
-      },
+      summarize: (prompt) =>
+        sessionTrace.summary(async () => {
+          const ctxS = new llm.ChatContext();
+          ctxS.addMessage({ role: "user", content: prompt });
+          let out = "";
+          for await (const chunk of models.llm.chat({ chatCtx: ctxS })) out += chunk.delta?.content ?? "";
+          return out;
+        }),
     },
   });
   agent.controller = controller;
@@ -219,8 +248,19 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
   session.on(voice.AgentSessionEventTypes.MetricsCollected, (ev) => {
     const m = ev.metrics;
     if (m.type === "eou_metrics") controller.metrics("eou", m.endOfUtteranceDelayMs, m.transcriptionDelayMs);
-    else if (m.type === "llm_metrics") controller.metrics("llm", m.ttftMs);
-    else if (m.type === "tts_metrics") controller.metrics("tts", m.ttfbMs);
+    else if (m.type === "llm_metrics") {
+      controller.metrics("llm", m.ttftMs);
+      sessionTrace.llmCall({
+        endMs: m.timestamp,
+        durationMs: m.durationMs,
+        ttftMs: m.ttftMs,
+        provider: m.metadata?.modelProvider,
+        model: m.metadata?.modelName,
+        inputTokens: m.promptTokens,
+        outputTokens: m.completionTokens,
+        cachedTokens: m.promptCachedTokens,
+      });
+    } else if (m.type === "tts_metrics") controller.metrics("tts", m.ttfbMs);
   });
   session.on(voice.AgentSessionEventTypes.Error, (ev) => {
     log("voice pipeline error", { error: String(ev.error) });
@@ -239,6 +279,8 @@ export async function runSession(ctx: JobContext, env: AgentEnv, vad: VAD): Prom
   ctx.room.on(RoomEvent.Disconnected, () => void controller.onRoomClosed());
   ctx.addShutdownCallback(async () => {
     if (!controller.done) await controller.finish("agent_error");
+    sessionTrace.end(controller.endReason ?? "agent_error");
+    await flushTraces();
   });
 
   await session.start({

@@ -6,6 +6,7 @@ import { SessionController, type Voice } from "../src/core/controller.js";
 import { TurnRecorder } from "../src/core/recorder.js";
 import { ManualScheduler } from "../src/core/timers.js";
 import { bootstrap, plan, q } from "./fixtures.js";
+import type { TurnTrace } from "../src/tracing.js";
 
 class FakeApi {
   turns: TurnIn[] = [];
@@ -73,7 +74,7 @@ class FakeVoice implements Voice {
 
 const tick = () => new Promise((r) => setImmediate(r));
 
-async function setup(b: Bootstrap = bootstrap()) {
+async function setup(b: Bootstrap = bootstrap(), trace?: TurnTrace) {
   const s = new ManualScheduler();
   const api = new FakeApi();
   const voice = new FakeVoice();
@@ -84,7 +85,14 @@ async function setup(b: Bootstrap = bootstrap()) {
     { onFatal: (e) => ref.c?.fatal(e) },
     { sleep: () => new Promise((r) => setImmediate(r)) },
   );
-  const c = new SessionController({ api: api as unknown as TutorApi, writer, voice, recorder, scheduler: s });
+  const c = new SessionController({
+    api: api as unknown as TutorApi,
+    writer,
+    voice,
+    recorder,
+    scheduler: s,
+    trace,
+  });
   ref.c = c;
   await c.start(b);
   /** The learner speaks for `ms` and the pipeline commits the text. */
@@ -357,6 +365,28 @@ describe("SessionController: LLM-led modes", () => {
     // A tutor turn that nobody talked over is never a cut-off.
     t.tutorDone("Do you like music?");
     expect(t.api.signals).toHaveLength(1);
+  });
+
+  it("writes a trace span per saved tutor turn with its hops, and ends the trace with the reason", async () => {
+    const turns: { idx: number; latency: Record<string, number> | null; interrupted: boolean }[] = [];
+    const ends: string[] = [];
+    const trace: TurnTrace = {
+      turn: (idx, t) => turns.push({ idx, latency: t.latency, interrupted: t.interrupted }),
+      end: (r) => ends.push(r),
+    };
+    const t = await setup(coach, trace);
+    t.tutorDone("Hello! What do you do?");
+    t.c.metrics("eou", 400, 120);
+    t.c.metrics("llm", 300);
+    t.c.metrics("tts", 150);
+    await t.speak("I am a teacher");
+    t.tutorDone("Nice. What do you teach?");
+    t.c.onTutorTurn("", false); // nothing said: no turn, no span
+    await t.c.finish("completed");
+    await t.c.finish("completed");
+    expect(turns.map((x) => x.idx)).toEqual([0, 2]);
+    expect(turns[1]!.latency).toMatchObject({ eot_ms: 400, llm_ttft_ms: 300, tts_ttfb_ms: 150, e2e_ms: 850 });
+    expect(ends).toEqual(["completed"]);
   });
 
   it("prepares the instruction from the interim transcript so the eager draft can be kept", async () => {

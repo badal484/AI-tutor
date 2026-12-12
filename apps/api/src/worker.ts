@@ -3,6 +3,7 @@ import { buildContainer } from "./container.js";
 import { buildCore } from "./core.js";
 import { logger } from "./lib/logger.js";
 import { flushErrors, initErrorReporting, reportError } from "./platform/errors.js";
+import { initTracing } from "./platform/tracing.js";
 import { startHatchetWorker } from "./platform/hatchet.js";
 import { serveMetrics, startDefaultMetrics } from "./platform/metrics.js";
 
@@ -20,6 +21,7 @@ if (!env.HATCHET_CLIENT_TOKEN) {
   process.exit(2);
 }
 startDefaultMetrics("worker");
+const stopTracing = await initTracing(env, "worker");
 await initErrorReporting(env, "worker");
 process.on("unhandledRejection", (err) => {
   logger.error({ err }, "unhandled rejection");
@@ -45,7 +47,9 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
     void hatchet
       .stop()
       .catch(() => undefined)
-      .finally(() => void Promise.all([core.close(), flushErrors()]).finally(() => process.exit(0)));
+      .finally(
+        () => void Promise.all([core.close(), flushErrors(), stopTracing()]).finally(() => process.exit(0)),
+      );
     setTimeout(() => process.exit(1), 20_000).unref();
   });
 }

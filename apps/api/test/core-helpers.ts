@@ -14,6 +14,7 @@ import { FakeLiveKit } from "../src/modules/sessions/livekit.js";
 import { LocalStorage } from "../src/modules/storage/local.js";
 import { InlineQueue } from "../src/platform/jobs.js";
 import { fakeDeps, tempDir } from "./helpers.js";
+import type { TraceStore } from "../src/platform/langfuse.js";
 
 export const JWT_SECRET = "test-jwt-secret-0123456789abcdef0123456789";
 export const SERVICE_SECRET = "test-service-secret-0123456789abcdef";
@@ -33,7 +34,12 @@ export interface TestCore {
 }
 
 export async function makeCore(
-  opts: { curator?: FactCurator; env?: Record<string, string>; billing?: BillingOverrides } = {},
+  opts: {
+    curator?: FactCurator;
+    env?: Record<string, string>;
+    billing?: BillingOverrides;
+    traces?: TraceStore;
+  } = {},
 ): Promise<TestCore> {
   const t = await tempDir();
   const clock = {
@@ -67,6 +73,7 @@ export async function makeCore(
     now,
     curator: opts.curator,
     billing: opts.billing,
+    traces: opts.traces,
     pipeline: async () => {
       const { steps: _s, ...rest } = deps;
       return rest;

@@ -17,6 +17,8 @@ export interface JsonLlmRequest {
   user: string;
   schemaName: string;
   jsonSchema: Record<string, unknown>;
+  /** For the llm.call span: the prompt's version (the prompt's name is schemaName). */
+  promptVersion?: string;
 }
 
 export interface JsonLlm {

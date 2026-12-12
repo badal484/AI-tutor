@@ -5,6 +5,8 @@ import { logger } from "../lib/logger.js";
 import { realSleep, type Sleep } from "../lib/retry.js";
 import { reportError } from "./errors.js";
 import { workflowFailures } from "./metrics.js";
+import { shortHash } from "../lib/hash.js";
+import { inSpan, sessionLinks, withTraceTags } from "./tracing.js";
 
 /** What every workflow input carries: the outbox row that started it, when one did. */
 export interface JobInput {
@@ -55,6 +57,38 @@ export class RetryLater extends Error {
  * in the reliability section uses to find work Hatchet lost.
  */
 export async function runGuarded<I extends JobInput>(
+  def: WorkflowDef<I>,
+  input: I,
+  ctx: JobContext,
+): Promise<{ skipped: boolean; result?: unknown }> {
+  // Each run is its own trace, linked to the lesson it belongs to (score_answer, session_wrapup).
+  const sessionId = sessionOf(input);
+  return inSpan(
+    def.name,
+    {
+      root: true,
+      links: sessionLinks(sessionId),
+      attributes: {
+        workflow: def.name,
+        attempt: ctx.attempt,
+        ...(sessionId ? { session_id: sessionId } : {}),
+      },
+    },
+    async (span) => {
+      const userId = (input as Record<string, unknown>).user_id;
+      const tags = {
+        ...(sessionId ? { sessionId } : {}),
+        ...(typeof userId === "string" ? { userIdHash: shortHash(userId) } : {}),
+      };
+      const out = await withTraceTags(tags, () => runGuardedOnce(def, input, ctx));
+      span.setAttribute("skipped", out.skipped);
+      return out;
+    },
+    (err) => err instanceof RetryLater,
+  );
+}
+
+async function runGuardedOnce<I extends JobInput>(
   def: WorkflowDef<I>,
   input: I,
   ctx: JobContext,
