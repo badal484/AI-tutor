@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { AccessibilityInfo, Text } from "react-native";
 import { AnimatedLogo, Splash, SplashGate } from "./brand";
 
 afterEach(() => jest.useRealTimers());
@@ -17,6 +17,19 @@ describe("Fluvera splash", () => {
     });
     expect(onDone).toHaveBeenCalled();
     await view.unmount();
+  });
+
+  it("holds still and closes quickly when the phone asks for reduced motion", async () => {
+    jest.useFakeTimers();
+    const spy = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    const onDone = jest.fn();
+    const view = await render(<Splash onDone={onDone} hold={60_000} />);
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(onDone).toHaveBeenCalled();
+    await view.unmount();
+    spy.mockRestore();
   });
 
   it("shows the app underneath while it plays", async () => {

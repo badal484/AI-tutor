@@ -12,7 +12,7 @@ function useReducedMotion(): boolean {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled?.()
+    void Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
       .then((on) => live && setReduce(Boolean(on)))
       .catch(() => {});
     const sub = AccessibilityInfo.addEventListener?.("reduceMotionChanged", (on: boolean) => setReduce(on));
@@ -155,6 +155,17 @@ export function Splash({ onDone, hold = 2000 }: { onDone?: () => void; hold?: nu
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => {
+    if (reduce) {
+      // Reduced motion: show the finished splash at once, hold it briefly, then fade.
+      intro.setValue(1);
+      letters.forEach((v) => v.setValue(1));
+      const still = Animated.sequence([
+        Animated.delay(500),
+        Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: true }),
+      ]);
+      still.start(({ finished }) => finished && done.current?.());
+      return () => still.stop();
+    }
     const spring = Animated.spring(intro, { toValue: 1, friction: 5, tension: 60, useNativeDriver: true });
     const word = Animated.stagger(
       60,
@@ -169,7 +180,7 @@ export function Splash({ onDone, hold = 2000 }: { onDone?: () => void; hold?: nu
     );
     const seq = Animated.sequence([
       Animated.parallel([spring, Animated.sequence([Animated.delay(300), word])]),
-      Animated.delay(reduce ? 200 : Math.max(0, hold - 1200)),
+      Animated.delay(Math.max(0, hold - 1200)),
       Animated.timing(fade, { toValue: 0, duration: 450, useNativeDriver: true }),
     ]);
     seq.start(({ finished }) => finished && done.current?.());
