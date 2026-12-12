@@ -175,6 +175,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
         })
       : noEvents);
   const workflowDeps: WorkflowDeps = {
+    usage,
     db,
     storage: c.storage,
     pipeline,

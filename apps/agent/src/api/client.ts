@@ -1,3 +1,4 @@
+import type { UsageBatch } from "../core/usage.js";
 import { signServiceToken } from "./token.js";
 import {
   BootstrapSchema,
@@ -143,11 +144,11 @@ export class TutorApi {
     return this.call<{ created: boolean }>("POST", "/turns", turn);
   }
 
-  heartbeat(hbSeq: number, billableS: number) {
+  heartbeat(hbSeq: number, billableS: number, usage?: UsageBatch) {
     return this.call<HeartbeatOut>(
       "POST",
       "/heartbeat",
-      { hb_seq: hbSeq, billable_s: billableS },
+      { hb_seq: hbSeq, billable_s: billableS, ...(usage ? { usage } : {}) },
       { timeoutMs: 5_000 },
     );
   }
@@ -166,10 +167,8 @@ export class TutorApi {
     await this.call<unknown>("POST", "/signals", sig, { timeoutMs: 3_000 }).catch(() => undefined);
   }
 
-  end(reason: EndReason, billableS: number) {
-    return this.withRetry(
-      () => this.call<unknown>("POST", "/end", { reason, billable_s: Math.floor(billableS) }),
-      4,
-    );
+  end(reason: EndReason, billableS: number, usage?: UsageBatch[]) {
+    const body = { reason, billable_s: Math.floor(billableS), ...(usage?.length ? { usage } : {}) };
+    return this.withRetry(() => this.call<unknown>("POST", "/end", body), 4);
   }
 }

@@ -4,6 +4,7 @@ import { shortHash } from "../../lib/hash.js";
 import { realSleep, withRetry, type RetryPolicy, type Sleep } from "../../lib/retry.js";
 import { parseWav } from "../../lib/wav.js";
 import { annotate, inSpan } from "../../platform/tracing.js";
+import { meterUsage } from "../../platform/usage-meter.js";
 import { applyCalibration, type CalibrationModel } from "./calibration/model.js";
 import { computeFeatures, FEATURES_VERSION } from "./features/index.js";
 import { lexiconFingerprint, type CefrLexicon } from "./features/lexicon.js";
@@ -125,6 +126,12 @@ class StepFailure extends Error {
  * calibrate. Idempotent per answer and step key. A step that fails after its retries marks the answer
  * failed ("couldn't score this answer"); a missing key fails at once with the setting's name.
  */
+/** A provider id such as "deepgram:nova-3:en" names the provider and model for the usage ledger. */
+function meterAudio(id: string, kind: "stt_s" | "assess_s", seconds: number) {
+  const [provider = id, model = ""] = id.split(":");
+  meterUsage({ kind, provider, model, quantity: seconds });
+}
+
 export async function scoreAnswer(deps: PipelineDeps, input: ScoreInput): Promise<AnswerScore> {
   const { engineVersion, stepKeys } = engineVersions(deps);
   const sleep = deps.sleep ?? realSleep;
@@ -148,15 +155,27 @@ export async function scoreAnswer(deps: PipelineDeps, input: ScoreInput): Promis
     });
 
   try {
-    parseWav(input.wav); // corrupt audio fails here, before any provider is paid
+    const audioS = parseWav(input.wav).durationMs / 1000; // corrupt audio fails here, before any provider is paid
 
     const transcript = await step<Transcript>("transcribe", () =>
-      withRetry(() => deps.stt.transcribe(input.wav), deps.retry?.transcribe ?? STEP_RETRY.transcribe, sleep),
+      withRetry(
+        async () => {
+          const t = await deps.stt.transcribe(input.wav);
+          meterAudio(deps.stt.id, "stt_s", audioS);
+          return t;
+        },
+        deps.retry?.transcribe ?? STEP_RETRY.transcribe,
+        sleep,
+      ),
     );
 
     const pron = await step<PronResult>("pronounce", () =>
       withRetry(
-        () => deps.pron.assess(input.wav, transcript.text),
+        async () => {
+          const p = await deps.pron.assess(input.wav, transcript.text);
+          meterAudio(deps.pron.id, "assess_s", audioS);
+          return p;
+        },
         deps.retry?.pronounce ?? STEP_RETRY.pronounce,
         sleep,
       ),

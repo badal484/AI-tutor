@@ -5,6 +5,7 @@ import type { LessonPlanner } from "../modules/content/planner.js";
 import type { StorageProvider } from "../modules/storage/types.js";
 import type { Notifier } from "../modules/notifications/notifier.js";
 import type { TraceStore } from "../platform/langfuse.js";
+import type { UsageService } from "../modules/usage/service.js";
 import type { ProductEvents } from "../platform/analytics.js";
 
 /** The learner-memory module (LearnerMemory) plugs in here; noMemory learns nothing. */
@@ -50,6 +51,8 @@ export const noBilling: BillingJobs = {
 
 export interface WorkflowDeps {
   db: Db;
+  /** The usage ledger, for what scoring and wrap-up calls cost. */
+  usage?: UsageService;
   storage: StorageProvider;
   /** Scoring providers without a step store; the workflow adds the Postgres one. */
   pipeline: () => Promise<Omit<PipelineDeps, "steps">>;

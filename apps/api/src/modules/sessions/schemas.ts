@@ -43,10 +43,35 @@ export const TurnSchema = z
   .refine((t) => t.speaker === "student" || !t.scoreable, "only student turns are scoreable");
 export type TurnIn = z.infer<typeof TurnSchema>;
 
+/**
+ * What the agent's own provider calls used since its last report (LiveKit metrics: LLM tokens, speech
+ * seconds, voice characters). Each batch is numbered within the agent's epoch, so a batch the agent
+ * sends again after a lost answer is written once.
+ */
+export const UsageBatchSchema = z
+  .object({
+    batch: z.number().int().min(1),
+    items: z
+      .array(
+        z
+          .object({
+            kind: z.enum(["llm_in_tok", "llm_out_tok", "stt_s", "tts_chars"]),
+            provider: z.string().regex(/^[a-z0-9_.-]{1,40}$/i),
+            model: z.string().regex(/^[a-z0-9_.:/-]{0,80}$/i),
+            quantity: z.number().int().min(0).max(100_000_000),
+          })
+          .strict(),
+      )
+      .max(24),
+  })
+  .strict();
+export type UsageBatch = z.infer<typeof UsageBatchSchema>;
+
 export const HeartbeatSchema = z
   .object({
     hb_seq: z.number().int().min(1),
     billable_s: z.number().int().min(0), // wall time minus reconnecting time, cumulative for the session
+    usage: UsageBatchSchema.optional(),
   })
   .strict();
 
@@ -82,6 +107,7 @@ export const EndSchema = z
   .object({
     reason: z.enum(AGENT_END_REASONS),
     billable_s: z.number().int().min(0).optional(),
+    usage: z.array(UsageBatchSchema).max(2).optional(),
   })
   .strict();
 

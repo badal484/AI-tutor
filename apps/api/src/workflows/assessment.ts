@@ -1,3 +1,4 @@
+import { metered, UsageService } from "../modules/usage/service.js";
 import { json, one, type Queryable } from "../db/db.js";
 import { normalizeAudio } from "../lib/audio.js";
 import { NonRetryableError } from "../lib/errors.js";
@@ -62,6 +63,14 @@ export interface StoredScore extends AnswerScore {
 }
 
 /** Score one turn with the current pipeline; returns the stored assessment. */
+const fallbackUsage = new WeakMap<WorkflowDeps, UsageService>();
+function usageOf(d: WorkflowDeps): UsageService {
+  if (d.usage) return d.usage;
+  let u = fallbackUsage.get(d);
+  if (!u) fallbackUsage.set(d, (u = new UsageService(d.now)));
+  return u;
+}
+
 export async function scoreTurn(d: WorkflowDeps, turnId: string, opts: { supersede?: boolean } = {}) {
   const turn = await one<TurnForScoring>(
     d.db,
@@ -71,7 +80,12 @@ export async function scoreTurn(d: WorkflowDeps, turnId: string, opts: { superse
   if (!turn) throw new NonRetryableError(`turn ${turnId} not found`);
   // The rubric's llm.call span carries the learner's hash, so deleting the learner finds it in Langfuse.
   return withTraceTags({ sessionId: turn.session_id, userIdHash: shortHash(turn.user_id) }, () =>
-    scoreLoadedTurn(d, turn, opts),
+    metered(
+      usageOf(d),
+      d.db,
+      { userId: turn.user_id, sessionId: turn.session_id, reason: "score_answer" },
+      () => scoreLoadedTurn(d, turn, opts),
+    ),
   );
 }
 
@@ -347,7 +361,10 @@ export function assessmentWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
         );
         throw new RetryLater(WAIT_STEP_MS);
       }
-      const prepared = d.memory.prepare ? await d.memory.prepare(sessionId) : undefined;
+      const who = { userId: String(i.user_id), sessionId, reason: "session_wrapup" };
+      const prepared = d.memory.prepare
+        ? await metered(usageOf(d), d.db, who, () => d.memory.prepare!(sessionId))
+        : undefined;
       const out = await d.db.tx(async (q) => {
         const rep = await writeReport(d, q, sessionId, false);
         const s = rep.input.session;
@@ -382,7 +399,9 @@ export function assessmentWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
               : goal?.goal === "everyday"
                 ? "everyday"
                 : "ielts_coach";
-        const plan = await d.planner.plan(q, s.user_id, nextMode, { seed: `${sessionId}:next` });
+        const plan = await metered(usageOf(d), q, { ...who, userId: s.user_id }, () =>
+          d.planner.plan(q, s.user_id, nextMode, { seed: `${sessionId}:next` }),
+        );
         await q.query(
           "update learner_profiles set next_plan = $2::jsonb, next_plan_at = $3 where user_id = $1",
           [s.user_id, json(plan), now],

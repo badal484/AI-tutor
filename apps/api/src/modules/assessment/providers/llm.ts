@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import { ConfigError, NonRetryableError, ProviderError } from "../../../lib/errors.js";
 import { SpanKind } from "@opentelemetry/api";
 import { annotate, inSpan, llmAttributes, tokenAttributes } from "../../../platform/tracing.js";
+import { meterUsage } from "../../../platform/usage-meter.js";
 import { statusIsRetryable, type Embedder, type JsonLlm, type JsonLlmRequest } from "./types.js";
 
 function mapHttpError(provider: string, err: unknown): Error {
@@ -16,6 +17,12 @@ function mapHttpError(provider: string, err: unknown): Error {
 }
 
 /** The llm.call span (LLD observability): names and counts only, never the prompt or the reply. */
+/** Tokens go to the usage ledger through whichever job or request made the call. */
+function meterTokens(provider: string, model: string, input?: number | null, output?: number | null) {
+  meterUsage({ kind: "llm_in_tok", provider, model, quantity: input ?? 0 });
+  meterUsage({ kind: "llm_out_tok", provider, model, quantity: output ?? 0 });
+}
+
 function llmSpan(llm: { provider: string; model: string }, req: JsonLlmRequest) {
   return {
     kind: SpanKind.CLIENT,
@@ -68,6 +75,7 @@ export class GeminiJsonLlm implements JsonLlm {
       });
       text = res.text;
       const u = res.usageMetadata;
+      meterTokens("google", this.model, u?.promptTokenCount, u?.candidatesTokenCount);
       annotate(
         tokenAttributes({
           input: u?.promptTokenCount,
@@ -114,6 +122,7 @@ export class OpenAiJsonLlm implements JsonLlm {
         },
       });
       text = res.choices[0]?.message?.content;
+      meterTokens("openai", this.model, res.usage?.prompt_tokens, res.usage?.completion_tokens);
       annotate(
         tokenAttributes({
           input: res.usage?.prompt_tokens,

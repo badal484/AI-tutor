@@ -2,6 +2,7 @@ import { SessionClosedError, SupersededError, type TutorApi } from "../api/clien
 import type { Bootstrap, EndReason, EventKind, TurnIn } from "../api/types.js";
 import type { TurnWriter } from "../api/writer.js";
 import { BillableClock } from "./clock.js";
+import type { UsageMeter } from "./usage.js";
 import {
   createMachine,
   type AnswerMeta,
@@ -54,6 +55,8 @@ export interface ControllerDeps {
   reconnectWindowMs?: number;
   /** The lesson's trace: a span per tutor turn with its hop latencies (optional). */
   trace?: TurnTrace;
+  /** What the lesson's provider calls used, sent with heartbeats and the end (optional). */
+  usage?: UsageMeter;
 }
 
 interface Segment {
@@ -483,7 +486,9 @@ export class SessionController {
     // A local hard stop protects the learner's minutes if the API can't be reached.
     if (billable >= this.ctx.cfg.max_session_s) return this.closeWith("max_duration");
     try {
-      const r = await this.d.api.heartbeat(++this.hbSeq, Math.floor(billable));
+      const usage = this.d.usage?.next();
+      const r = await this.d.api.heartbeat(++this.hbSeq, Math.floor(billable), usage);
+      if (usage) this.d.usage?.ack(usage.batch);
       if (!r.continue) {
         const reason = r.reason ?? "completed";
         if (reason === "minutes_exhausted" || reason === "max_duration") return this.closeWith(reason);
@@ -535,7 +540,7 @@ export class SessionController {
         await this.settled();
         await this.d.writer.flush(15_000);
         try {
-          await this.d.api.end(reason, billable);
+          await this.d.api.end(reason, billable, this.d.usage?.final());
         } catch (e) {
           // The sweeper and LiveKit's room_finished webhook end the session if this call is lost.
           this.d.log?.("end call failed", { error: String(e) });

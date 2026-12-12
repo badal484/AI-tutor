@@ -42,6 +42,16 @@ export function maintenanceWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
       run: () => refreshCohortPriors(d.db, d.now()),
     },
     {
+      // 01:30 IST: daily cost totals by provider, kind and plan (LLD usage_costs), for the last two UTC
+      // days so a late ledger row is still counted. Rebuilding a day replaces its totals.
+      name: "cost_rollup",
+      idemKey: () => dayKey(d.now()),
+      retries: 3,
+      timeoutSeconds: 300,
+      crons: ["0 20 * * *"],
+      run: () => rollupCosts(d.db, d.now()),
+    },
+    {
       // 02:30 IST: expire idempotency keys, old outbox rows, finished job guards and old exports.
       name: "cleanup",
       idemKey: () => dayKey(d.now()),
@@ -114,6 +124,25 @@ export const RECOVERABLE = [
   "dispute.resolved",
   "webhook.received",
 ];
+
+/** Totals for each UTC day from `days` days before now to today, one row per plan and one for 'all'. */
+export async function rollupCosts(db: Db, now: Date, days = 1) {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days));
+  const r = await db.query(
+    `insert into cost_daily (day, provider, kind, plan_code, quantity, cost_usd)
+     select (l.at at time zone 'UTC')::date, coalesce(l.provider, 'unknown'), l.kind, p.plan_code,
+            sum(l.quantity), coalesce(sum(l.quantity * l.unit_cost_usd), 0)
+       from usage_ledger l
+       left join entitlements e on e.user_id = l.user_id
+       cross join lateral (values (coalesce(e.plan_code, 'free')), ('all')) as p(plan_code)
+      where l.at >= $1 and l.at < $2 and l.kind not in ('grant_s', 'topup_s')
+      group by 1, 2, 3, 4
+     on conflict (day, provider, kind, plan_code)
+       do update set quantity = excluded.quantity, cost_usd = excluded.cost_usd`,
+    [start, now],
+  );
+  return { rows: r.rowCount, from: dayKey(start) };
+}
 
 /** Rebuild cohort_priors from learners' own estimates (three or more observations of a skill). */
 export async function refreshCohortPriors(db: Db, now: Date) {

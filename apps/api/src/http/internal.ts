@@ -60,7 +60,7 @@ export function internalRouter(sessions: SessionsService, secret: string | undef
     guard,
     route(async (req, res) => {
       const b = HeartbeatSchema.parse(req.body);
-      res.json(await sessions.heartbeat(param(req, "id"), epoch(req), b.hb_seq, b.billable_s));
+      res.json(await sessions.heartbeat(param(req, "id"), epoch(req), b.hb_seq, b.billable_s, b.usage));
     }),
   );
   r.post(
@@ -84,7 +84,7 @@ export function internalRouter(sessions: SessionsService, secret: string | undef
     guard,
     route(async (req, res) => {
       const b = EndSchema.parse(req.body);
-      res.json(await sessions.endByAgent(param(req, "id"), epoch(req), b.reason, b.billable_s));
+      res.json(await sessions.endByAgent(param(req, "id"), epoch(req), b.reason, b.billable_s, b.usage));
     }),
   );
   return r;

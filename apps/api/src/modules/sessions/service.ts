@@ -16,7 +16,8 @@ import { DEFAULT_REGIONS, pickRegion } from "../config/registry.js";
 import type { Mode, RuntimeConfig } from "../config/runtime.js";
 import type { LessonPlan, LessonPlanner } from "../content/planner.js";
 import type { StorageProvider } from "../storage/types.js";
-import type { UsageService } from "../usage/service.js";
+import { metered, type UsageService } from "../usage/service.js";
+import type { UsageBatch } from "./schemas.js";
 import type { UsersService } from "../users/service.js";
 import type { LearnerCards } from "./card.js";
 import type { LiveKitGateway } from "./livekit.js";
@@ -205,7 +206,9 @@ export class SessionsService {
       if (input.lesson_code && (!lesson || lesson.mode !== input.mode)) {
         throw new ApiError(404, "lesson_not_found", "That lesson isn't available");
       }
-      const plan = await this.planFor(q, userId, input.mode, now);
+      const plan = await metered(this.d.usage, q, { userId, reason: "lesson_plan" }, () =>
+        this.planFor(q, userId, input.mode, now),
+      );
       const id = newId();
       const room = `s_${id}`;
       const row = await must<SessionRow>(
@@ -534,11 +537,18 @@ export class SessionsService {
    * POST /internal/sessions/:id/heartbeat every 15 s. Applies only a higher hb_seq from the current
    * epoch; bills the forward movement of billable_s, capped by wall time; answers continue or stop.
    */
-  async heartbeat(sessionId: string, epoch: number | null, hbSeq: number, billableS: number) {
+  async heartbeat(
+    sessionId: string,
+    epoch: number | null,
+    hbSeq: number,
+    billableS: number,
+    usage?: UsageBatch,
+  ) {
     const now = this.now();
     return this.d.db.tx(async (q) => {
       const s = await this.load(sessionId, q);
       this.fence(s, epoch);
+      if (usage) await this.recordAgentUsage(q, s, [usage]);
       if (s.status !== "live") {
         return { applied: false, continue: false, reason: s.end_reason ?? s.status, remaining_s: 0 };
       }
@@ -564,6 +574,8 @@ export class SessionsService {
           sessionId: s.id,
           kind: "voice_s",
           quantity: delta,
+          provider: "livekit",
+          model: "agent",
           idemKey: `${s.id}:hb:${s.agent_epoch}:${hbSeq}`,
           at: now,
         });
@@ -627,12 +639,35 @@ export class SessionsService {
     return { applied: true };
   }
 
+  /** The agent's provider usage, written once per (epoch, batch) even if the agent sends it again. */
+  private async recordAgentUsage(
+    q: Queryable,
+    s: { id: string; user_id: string; agent_epoch: number | null },
+    batches: UsageBatch[],
+  ) {
+    for (const b of batches) {
+      await this.d.usage.recordUses(
+        q,
+        { userId: s.user_id, sessionId: s.id, reason: "live_lesson" },
+        `${s.id}:agent:${s.agent_epoch ?? 0}:${b.batch}`,
+        b.items,
+      );
+    }
+  }
+
   /** POST /internal/sessions/:id/end: the agent's final billable seconds, then the shared end path. */
-  async endByAgent(sessionId: string, epoch: number | null, reason: string, billableS?: number) {
+  async endByAgent(
+    sessionId: string,
+    epoch: number | null,
+    reason: string,
+    billableS?: number,
+    usage?: UsageBatch[],
+  ) {
     const now = this.now();
     const r = await this.d.db.tx(async (q) => {
       const s = await this.load(sessionId, q);
       this.fence(s, epoch);
+      if (usage?.length) await this.recordAgentUsage(q, s, usage);
       if (billableS !== undefined && s.status === "live") {
         const wall = s.started_at
           ? Math.floor((now.getTime() - new Date(s.started_at).getTime()) / 1000) + 5
@@ -645,6 +680,8 @@ export class SessionsService {
             sessionId: s.id,
             kind: "voice_s",
             quantity: billable - s.billable_s,
+            provider: "livekit",
+            model: "agent",
             idemKey: `${s.id}:end`,
             at: now,
           });
