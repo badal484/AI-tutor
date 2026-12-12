@@ -132,6 +132,13 @@ const EnvSchema = z.object({
   LANGFUSE_PUBLIC_KEY: optionalString,
   LANGFUSE_SECRET_KEY: optionalString,
   LANGFUSE_BASE_URL: optionalString,
+  // Product events (PostHog). The project key sends events; the personal key (person:write) and
+  // project id let delete_user remove a learner's person and events.
+  POSTHOG_API_KEY: optionalString,
+  POSTHOG_HOST: z.string().default("https://us.i.posthog.com"),
+  POSTHOG_API_HOST: optionalString,
+  POSTHOG_PERSONAL_API_KEY: optionalString,
+  POSTHOG_PROJECT_ID: optionalString,
 
   FFMPEG_PATH: z.string().default("ffmpeg"),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(25),

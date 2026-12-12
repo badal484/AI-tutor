@@ -156,6 +156,8 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` (API, worker and agent)                                    | error reports to Sentry, with personal data stripped       | optional                    |
 | `OTLP_TRACES_URL`, `OTLP_TRACES_HEADERS` (API, worker and agent)                                                | traces to Grafana Tempo (or any OTLP/HTTP backend)         | optional                    |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (API, worker and agent)                       | LLM call spans to Langfuse; deleted with the learner       | optional                    |
+| `POSTHOG_API_KEY`, `POSTHOG_HOST` (API and worker)                                                              | product events to PostHog (US host by default)             | optional                    |
+| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST` (worker)                                   | deleting a learner's PostHog person when the account goes  | with PostHog                |
 | `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                                                                           | the region's agent pool; a regional Deepgram host          | optional                    |
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
@@ -364,8 +366,22 @@ deletes that learner's Langfuse traces too. Tempo keeps everything for as long a
 a model's reply. LiveKit's own built-in telemetry is not turned on, because its spans can carry
 transcripts.
 
-Not built yet: PostHog product events. The learner signals that the canary guard reads (thumbs, "that
-wasn't wrong", disputes) are already rows in Postgres.
+**Product events.** With `POSTHOG_API_KEY` set, the worker sends PostHog one event per lesson
+milestone. Each event comes from the same outbox row as the change it describes, so an event is never
+sent for a change that rolled back, and the row id is the event's id, so a row sent twice counts once.
+The person is the 12-character hash of the user id that the logs use, GeoIP is off, and no event carries
+an email, a name or anything the learner said. Deleting an account deletes the learner's PostHog person
+and events too, when the personal key and project id are set.
+
+| Event                               | When                                                       | Properties                                |
+| ----------------------------------- | ---------------------------------------------------------- | ----------------------------------------- |
+| `lesson_started`                    | a lesson is created                                        | session, mode, release variant, device    |
+| `lesson_ended` / `lesson_abandoned` | the lesson closes; abandoned when the learner left mid-way | session, mode, end reason, scored answers |
+| `report_ready` / `report_partial`   | the report is written                                      | session, report version                   |
+| `score_disputed`                    | the learner disputes a score                               | session                                   |
+| `correction_feedback`               | thumbs up or "that wasn't wrong" on a correction           | session, helpful, reason                  |
+| `subscription_changed`              | a plan starts, renews, lapses or ends                      | store, from, to, plan, kind               |
+| `consent_withdrawn`                 | the learner withdraws a consent                            | which consent                             |
 
 ## API
 

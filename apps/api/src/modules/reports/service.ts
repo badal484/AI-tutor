@@ -90,15 +90,29 @@ export class ReportsService {
 
   /** Thumbs up or down on one correction; a thumbs down with "regional_variety" feeds the variety review. */
   async correctionFeedback(userId: string, turnId: string, idx: number, input: z.infer<typeof CorrectionFeedbackSchema>) {
-    const owns = await one<{ id: string }>(this.db, "select id from turns where id = $1 and user_id = $2", [turnId, userId]);
-    if (!owns) throw new ApiError(404, "turn_not_found", "Answer not found");
-    await this.db.query(
-      `insert into disputes (id, user_id, kind, turn_id, correction_idx, reason, note, status)
-       values ($1,$2,'correction',$3,$4,$5,$6,$7)
-       on conflict (user_id, turn_id, correction_idx) where kind = 'correction'
-       do update set reason = excluded.reason, note = excluded.note, status = excluded.status`,
-      [newId(), userId, turnId, idx, input.helpful ? "helpful" : (input.reason ?? "other"), input.note ?? null, input.helpful ? "rejected" : "open"],
+    const owns = await one<{ id: string; session_id: string }>(
+      this.db,
+      "select id, session_id from turns where id = $1 and user_id = $2",
+      [turnId, userId],
     );
+    if (!owns) throw new ApiError(404, "turn_not_found", "Answer not found");
+    const reason = input.helpful ? "helpful" : (input.reason ?? "other");
+    await this.db.tx(async (q) => {
+      await q.query(
+        `insert into disputes (id, user_id, kind, turn_id, correction_idx, reason, note, status)
+         values ($1,$2,'correction',$3,$4,$5,$6,$7)
+         on conflict (user_id, turn_id, correction_idx) where kind = 'correction'
+         do update set reason = excluded.reason, note = excluded.note, status = excluded.status`,
+        [newId(), userId, turnId, idx, reason, input.note ?? null, input.helpful ? "rejected" : "open"],
+      );
+      // "That wasn't wrong" per correction, for product analytics (the row above is what the guard reads).
+      await emit(q, "correction.feedback", turnId, {
+        user_id: userId,
+        session_id: owns.session_id,
+        helpful: input.helpful,
+        reason,
+      });
+    });
     return { ok: true };
   }
 

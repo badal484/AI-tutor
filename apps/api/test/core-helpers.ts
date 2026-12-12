@@ -15,6 +15,7 @@ import { LocalStorage } from "../src/modules/storage/local.js";
 import { InlineQueue } from "../src/platform/jobs.js";
 import { fakeDeps, tempDir } from "./helpers.js";
 import type { TraceStore } from "../src/platform/langfuse.js";
+import type { ProductEvents } from "../src/platform/analytics.js";
 
 export const JWT_SECRET = "test-jwt-secret-0123456789abcdef0123456789";
 export const SERVICE_SECRET = "test-service-secret-0123456789abcdef";
@@ -39,6 +40,7 @@ export async function makeCore(
     env?: Record<string, string>;
     billing?: BillingOverrides;
     traces?: TraceStore;
+    events?: ProductEvents;
   } = {},
 ): Promise<TestCore> {
   const t = await tempDir();
@@ -74,6 +76,7 @@ export async function makeCore(
     curator: opts.curator,
     billing: opts.billing,
     traces: opts.traces,
+    events: opts.events,
     pipeline: async () => {
       const { steps: _s, ...rest } = deps;
       return rest;

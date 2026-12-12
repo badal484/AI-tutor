@@ -35,6 +35,7 @@ import { InlineQueue, type JobInput, type JobQueue, type WorkflowDef } from "./p
 import { type LearnerMemoryHook, type PaymentsHook, type WorkflowDeps } from "./workflows/deps.js";
 import { buildWorkflows, EVENT_ROUTES } from "./workflows/index.js";
 import { LangfuseTraceStore, type TraceStore } from "./platform/langfuse.js";
+import { noEvents, PostHogEvents, type ProductEvents } from "./platform/analytics.js";
 
 /** Everything the product API needs beyond the pilot: database, services, jobs and the outbox. */
 export interface Core {
@@ -73,6 +74,8 @@ export interface CoreOverrides {
   billing?: BillingOverrides;
   /** Where LLM traces are deleted with a learner (tests pass a fake). */
   traces?: TraceStore;
+  /** Product events (tests pass a recorder); PostHog when POSTHOG_API_KEY is set. */
+  events?: ProductEvents;
   queue?: (db: Db, defs: WorkflowDef<JobInput>[]) => JobQueue;
   now?: () => Date;
 }
@@ -160,6 +163,17 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
   const reports = new ReportsService(db, now);
   const billing = buildBilling(env, db, notifier, now, o.billing);
   const admin = new AdminService({ db, billing, usage, storage: c.storage, config, now });
+  const events: ProductEvents =
+    o.events ??
+    (env.POSTHOG_API_KEY
+      ? new PostHogEvents({
+          apiKey: env.POSTHOG_API_KEY,
+          host: env.POSTHOG_HOST,
+          apiHost: env.POSTHOG_API_HOST,
+          personalApiKey: env.POSTHOG_PERSONAL_API_KEY,
+          projectId: env.POSTHOG_PROJECT_ID,
+        })
+      : noEvents);
   const workflowDeps: WorkflowDeps = {
     db,
     storage: c.storage,
@@ -176,12 +190,13 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
       (env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY
         ? new LangfuseTraceStore(env.LANGFUSE_PUBLIC_KEY, env.LANGFUSE_SECRET_KEY, env.LANGFUSE_BASE_URL)
         : undefined),
+    events,
     appUrl: env.APP_URL,
     now,
   };
   const workflows = buildWorkflows(workflowDeps);
   const queue = o.queue ? o.queue(db, workflows) : new InlineQueue(db, workflows, { now });
-  const dispatcher = new OutboxDispatcher(db, queue, EVENT_ROUTES, now);
+  const dispatcher = new OutboxDispatcher(db, queue, EVENT_ROUTES, now, events);
   const auth = makeUserAuth(
     {
       supabaseUrl: env.SUPABASE_URL,
@@ -208,6 +223,9 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     workflowDeps,
     queue,
     dispatcher,
-    close: () => db.close(),
+    close: async () => {
+      await events.flush();
+      await db.close();
+    },
   };
 }
