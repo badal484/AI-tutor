@@ -3,6 +3,7 @@ import { getConfig, type PilotConfig } from "./api.js";
 import { CONSENT_VERSION } from "./consent.js";
 import { GradePage } from "./pages/GradePage.js";
 import { RecordPage } from "./pages/RecordPage.js";
+import "./pilot.css";
 
 type Tab = "record" | "upload" | "grade";
 const TABS: { id: Tab; label: string }[] = [
@@ -36,7 +37,7 @@ export function PilotApp() {
   const mismatch = config && config.consentVersion !== CONSENT_VERSION;
 
   return (
-    <main>
+    <main className="pilot">
       <header>
         <h1>AI Tutor scoring pilot</h1>
         <nav>

@@ -67,7 +67,7 @@ function report(id: string, mode: SessionSummary["mode"], band: number): Report 
         question: QUESTIONS[0]!,
         transcript:
           "I live in an apartment in Pune with my family. It is on the fourth floor and we have a small balcony where my mother grows plants.",
-        status: "scored",
+        status: "done",
         bands: { fc: band + 0.5, lr: band, gra: band, pron: band },
         flags: [],
         corrections: [],
@@ -79,7 +79,7 @@ function report(id: string, mode: SessionSummary["mode"], band: number): Report 
         question: QUESTIONS[1]!,
         transcript:
           "The thing I like most is that everything is near. There is many shops and a park where I am going for walk every evening.",
-        status: "scored",
+        status: "done",
         bands: { fc: band, lr: band, gra: band - 1, pron: band },
         flags: [],
         corrections: [
@@ -108,7 +108,7 @@ function report(id: string, mode: SessionSummary["mode"], band: number): Report 
         question: QUESTIONS[2]!,
         transcript:
           "Yes, I believe cities will get more crowded, mainly because jobs are concentrated there. However, remote work might slow this trend down, since people can live in smaller towns and still earn well.",
-        status: "scored",
+        status: "done",
         bands: { fc: band + 0.5, lr: band + 0.5, gra: band, pron: band },
         flags: [],
         corrections: [
