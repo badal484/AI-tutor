@@ -6,6 +6,7 @@ import { billingWorkflows } from "./billing.js";
 import type { WorkflowDeps } from "./deps.js";
 import { maintenanceWorkflows } from "./maintenance.js";
 import { privacyWorkflows } from "./privacy.js";
+import { releaseWorkflows } from "./releases.js";
 
 export function buildWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
   return [
@@ -13,6 +14,7 @@ export function buildWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
     ...privacyWorkflows(d),
     ...maintenanceWorkflows(d),
     ...billingWorkflows(d),
+    ...releaseWorkflows(d),
   ];
 }
 

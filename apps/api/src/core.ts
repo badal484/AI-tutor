@@ -193,6 +193,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
         : undefined),
     events,
     appUrl: env.APP_URL,
+    opsAlertEmail: env.OPS_ALERT_EMAIL,
     now,
   };
   const workflows = buildWorkflows(workflowDeps);

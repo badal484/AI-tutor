@@ -74,6 +74,17 @@ groups:
         annotations:
           summary: "{{ $labels.workflow }} failed after all retries (details in Sentry)"
 
+  - name: releases
+    rules:
+      - alert: ReleaseRolledBack
+        expr: sum(increase(release_guard_actions_total{action="rolled_back"}[2h])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: The canary guard rolled a release back
+          description: >-
+            The audit log and the admin console's Releases page give the guard that breached; nothing is
+            needed to restore stable, which new sessions already get.
+
   - name: payments-and-cost
     rules:
       - alert: WebhookFailures

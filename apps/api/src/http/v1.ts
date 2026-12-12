@@ -8,7 +8,12 @@ import { MODES } from "../modules/config/runtime.js";
 import type { LessonPlanner } from "../modules/content/planner.js";
 import { ParamsPatchSchema } from "../modules/memory/params.js";
 import type { LearnerMemory } from "../modules/memory/service.js";
-import { CorrectionFeedbackSchema, DisputeSchema, type ReportsService } from "../modules/reports/service.js";
+import {
+  CorrectionFeedbackSchema,
+  DisputeSchema,
+  SessionRatingSchema,
+  type ReportsService,
+} from "../modules/reports/service.js";
 import { CreateSessionSchema } from "../modules/sessions/schemas.js";
 import type { SessionsService } from "../modules/sessions/service.js";
 import type { BillingService } from "../modules/billing/service.js";
@@ -269,6 +274,18 @@ export function v1Router(d: V1Deps): Router {
       async (req, res) =>
         void res.status(201).json(await d.reports.dispute(uid(req), DisputeSchema.parse(req.body))),
     ),
+  );
+  r.put(
+    "/sessions/:id/rating",
+    route(async (req, res) => {
+      res.json(
+        await d.reports.rateSession(
+          uid(req),
+          uuidParam(param(req, "id"), "session"),
+          SessionRatingSchema.parse(req.body),
+        ),
+      );
+    }),
   );
   r.post(
     "/turns/:turnId/corrections/:idx/feedback",
