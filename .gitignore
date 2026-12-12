@@ -9,4 +9,5 @@ coverage/
 # Pilot data holds volunteers' voices: never commit it.
 data/
 apps/api/data/
-reports/
+/reports/
+apps/api/reports/
