@@ -24,13 +24,18 @@ export interface UiState {
   timer: { name: string; ms: number } | null;
 }
 
+export interface StepEvent {
+  kind: EventKind;
+  data?: Record<string, unknown>;
+}
+
 export interface Step {
   say?: string;
   generate?: string;
   silent?: boolean;
   end?: EndReason;
   timers?: { set?: Record<string, number>; clear?: string[] };
-  events?: { kind: EventKind; data?: Record<string, unknown> }[];
+  events?: StepEvent[];
   ui?: UiState;
 }
 
@@ -493,17 +498,34 @@ abstract class LlmMachine extends Machine {
     }
     return this.closing(lead);
   }
-  protected drillAnswer(): Step {
+  /**
+   * Judges the answer to the current review item when the plan carries its corrected form,
+   * so the server can rate the spaced-review card from what was actually said.
+   */
+  protected drillResult(text: string): StepEvent[] {
+    const done = this.c.plan.review_items[this.drill];
+    if (!done?.better) return [];
+    const ok = retrySucceeded(text, { said: done.said ?? "", better: done.better });
+    return [
+      {
+        kind: "drill_result",
+        data: { mistake_key: done.mistake_key, ok, said: done.said ?? "", better: done.better },
+      },
+    ];
+  }
+  protected drillAnswer(text: string): Step {
+    const result = this.drillResult(text);
     this.drill++;
     const item = this.c.plan.review_items[this.drill];
     if (item) {
       return {
         generate: `Say in one sentence whether they got the review item right, modelling it if not. Then the next review item: ${item.prompt}`,
-        events: [{ kind: "start_drill", data: { mistake_key: item.mistake_key } }],
+        events: [...result, { kind: "start_drill", data: { mistake_key: item.mistake_key } }],
         ui: this.ui(),
       };
     }
-    return this.closing("Say in one sentence whether they got the last review item right.");
+    const step = this.closing("Say in one sentence whether they got the last review item right.");
+    return { ...step, events: [...result, ...(step.events ?? [])] };
   }
   protected closing(lead = ""): Step {
     this.enter("closing");
@@ -560,7 +582,7 @@ export class CoachMachine extends LlmMachine {
     const q = this.currentQuestion();
     const meta: AnswerMeta = { question: q, part: q?.part ?? null, scoreable: true };
     if (this.state === "review_drill")
-      return { step: this.drillAnswer(), meta: { ...meta, question: null, scoreable: false } };
+      return { step: this.drillAnswer(text), meta: { ...meta, question: null, scoreable: false } };
     if (this.state === "closing") return { step: { silent: true }, meta: { ...meta, scoreable: false } };
     if (q && isRepeatRequest(text)) {
       return {
@@ -570,12 +592,13 @@ export class CoachMachine extends LlmMachine {
     }
     const fb = correctionLine(this, this.c);
     if (this.policy.awaitingRetry) {
-      const ok = retrySucceeded(text, this.policy.awaitingRetry);
+      const retry = this.policy.awaitingRetry;
+      const ok = retrySucceeded(text, retry);
       this.retries++;
       if (!ok && this.retries < 2) {
         return {
           step: {
-            generate: `They tried again but still said it the old way. Model "${this.policy.awaitingRetry.better}" once more, kindly, and ask them to try once more. Then stop and wait.`,
+            generate: `They tried again but still said it the old way. Model "${retry.better}" once more, kindly, and ask them to try once more. Then stop and wait.`,
           },
           meta: { ...meta, scoreable: false },
         };
@@ -584,7 +607,15 @@ export class CoachMachine extends LlmMachine {
       this.policy = { ...this.policy, awaitingRetry: null };
       this.retries = 0;
       this.pendingAdvance = false;
-      return { step: this.advance(praise), meta: { ...meta, scoreable: false } };
+      const step = this.advance(praise);
+      const result: StepEvent = {
+        kind: "retry_result",
+        data: { mistake_key: retry.mistake_key, ok, said: retry.said, better: retry.better },
+      };
+      return {
+        step: { ...step, events: [result, ...(step.events ?? [])] },
+        meta: { ...meta, scoreable: false },
+      };
     }
     // The reply gives feedback and either asks for a retry (explicit correction) or the next question;
     // afterReply() learns which from the tutor's flag_error report and moves on accordingly.
@@ -782,11 +813,11 @@ export class EverydayMachine extends LlmMachine {
       ui: this.ui(),
     };
   }
-  onAnswer(_text: string): { step: Step; meta: AnswerMeta } {
+  onAnswer(text: string): { step: Step; meta: AnswerMeta } {
     const q = this.currentQuestion();
     const meta: AnswerMeta = { question: q, part: null, scoreable: true };
     if (this.state === "review_drill")
-      return { step: this.drillAnswer(), meta: { ...meta, question: null, scoreable: false } };
+      return { step: this.drillAnswer(text), meta: { ...meta, question: null, scoreable: false } };
     if (this.state !== "chat") return { step: { silent: true }, meta: { ...meta, scoreable: false } };
     this.turns++;
     const fb = correctionLine(this, this.c);

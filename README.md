@@ -30,7 +30,9 @@ apps/
     src/modules/sessions/     live session lifecycle: LiveKit rooms, the session lock, agent epochs
     src/modules/reports/      session reports, progress, disputes, correction feedback
     src/modules/users/        profile, consents, usage and minutes, export, deletion
-    src/modules/content/      the original question bank, lessons and the lesson planner
+    src/modules/content/      the original question bank, lessons, skills and the mistake list
+    src/modules/memory/       learner memory: mistakes and FSRS reviews, skill mastery, level,
+                              remembered facts, and the lesson planner that uses them
     src/modules/config/       runtime config registry: canary releases and kill switches
     src/workflows/            background jobs and the events that trigger them
     src/platform/             outbox, dispatcher, job runner (inline or Hatchet), cron
@@ -120,6 +122,7 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `DEEPGRAM_API_KEY`                                     | Deepgram speech to text, Nova-3 pre-recorded          | scoring                     |
 | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`              | Azure AI Speech, Pronunciation Assessment             | scoring                     |
 | `GEMINI_API_KEY`                                       | Gemini rubric scoring and the answer-relevance check  | scoring                     |
+| `MEMORY_LLM_MODEL`, `PLAN_LLM_MODEL`                   | Gemini models for remembered facts and plan wording   | optional (have defaults)    |
 | `OPENAI_API_KEY`                                       | OpenAI as the rubric fallback                         | optional                    |
 | `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`        | private audio storage on ImageKit                     | `STORAGE_PROVIDER=imagekit` |
 | `ADMIN_TOKEN`                                          | the founder: list, score and delete answers           | pilot                       |
@@ -180,6 +183,24 @@ storage, purges any CDN copy, and deletes the grades, step results and scores fo
   shipped because the good ones are licensed.
 - Pilot audio is volunteers' voices: `data/` is gitignored and must stay off git.
 
+## Learner memory
+
+After each session's report, the wrap-up job updates what the tutor knows about the learner, in
+one transaction that runs once per session:
+
+- **Mistakes:** each error from the rubric, the tutor's live flags, retries and review drills is
+  mapped onto the mistake list in `content/taxonomy.ts` (the rubric suggests a key; code checks it).
+- **Reviews:** every practised mistake gets one FSRS-6 review (`ts-fsrs`, retention 0.85, no
+  same-day steps). A mistake counts as fixed after three good reviews with stability of 21 days.
+- **Skills and level:** a small Elo step per observed skill; cohort averages stand in for a new
+  learner once a cohort has 50 learners. The level moves at most one step per learner day.
+- **Facts:** without a key nothing is remembered. With `GEMINI_API_KEY`, one call proposes facts;
+  code keeps only those quoted from the learner's own words, drops sensitive ones and anything the
+  learner deleted, and keeps at most 30.
+
+The next lesson's plan is chosen by code: due reviews first (at most two), then weak skills and
+topics. With a key, one short call words the opening line, with a fixed sentence as the fallback.
+
 ## Audio storage
 
 `STORAGE_PROVIDER=local` keeps audio under `DATA_DIR/audio`. `STORAGE_PROVIDER=imagekit` uploads it
@@ -220,6 +241,10 @@ Learner routes (`/v1`, a Supabase sign-in token as `Authorization: Bearer`):
 | `GET /v1/sessions/:id/turns/:idx/audio`        | play back one of the learner's answers                         |
 | `POST /v1/disputes`                            | question a score; a reviewer looks at it                       |
 | `POST /v1/turns/:id/corrections/:idx/feedback` | mark a correction as helpful or wrong                          |
+| `GET /v1/me/memory`                            | everything remembered: facts, mistakes, skills and settings    |
+| `PATCH`, `DELETE /v1/me/memory/facts/:id`      | rewrite or delete a remembered fact; it isn't learned back     |
+| `PATCH /v1/me/settings/learning`               | correction strictness, review spacing, fact memory on or off   |
+| `GET /v1/reviews/due`                          | mistakes due for review today (the learner's 4 a.m. day)       |
 
 Agent routes (`/internal/sessions/:id/…`, the service token the API hands the agent): `bootstrap`,
 `turns/:idx/audio`, `turns`, `heartbeat`, `events`, `end`. LiveKit posts room events to

@@ -44,7 +44,14 @@ export const LessonPlanSchema = z.object({
   minutes: z.number(),
   objectives: z.array(z.string()),
   questions: z.array(PlannedQuestionSchema),
-  review_items: z.array(z.object({ mistake_key: z.string(), prompt: z.string() })),
+  review_items: z.array(
+    z.object({
+      mistake_key: z.string(),
+      prompt: z.string(),
+      said: z.string().optional(),
+      better: z.string().optional(),
+    }),
+  ),
   target_structures: z.array(z.string()),
   intro_line: z.string(),
 });
@@ -136,5 +143,13 @@ export const END_REASONS = [
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];
 
-export const EVENT_KINDS = ["flag_error", "start_drill", "next_question", "part_changed", "state"] as const;
+export const EVENT_KINDS = [
+  "flag_error",
+  "start_drill",
+  "drill_result",
+  "retry_result",
+  "next_question",
+  "part_changed",
+  "state",
+] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];

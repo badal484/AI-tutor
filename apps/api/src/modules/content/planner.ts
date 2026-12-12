@@ -18,12 +18,13 @@ export interface LessonPlan {
   minutes: number;
   objectives: string[];
   questions: PlannedQuestion[];
-  review_items: { mistake_key: string; prompt: string }[];
+  /** FSRS reviews for the end of the session; said and better let the tutor judge the drill. */
+  review_items: { mistake_key: string; prompt: string; said?: string; better?: string }[];
   target_structures: string[];
   intro_line: string;
 }
 
-/** The learner-memory module replaces this with a mastery- and FSRS-aware planner. */
+/** The learner-memory module's MemoryPlanner is the product planner; FormatPlanner is the plain fallback. */
 export interface LessonPlanner {
   plan(
     q: Queryable,
@@ -31,6 +32,8 @@ export interface LessonPlanner {
     mode: Mode,
     opts?: { seed?: string; minutes?: number },
   ): Promise<LessonPlan>;
+  /** Optional: one LLM call that rewords the plan's intro line, run outside any transaction. */
+  phrase?(plan: LessonPlan): Promise<string>;
 }
 
 const partOf = (r: QuestionRow): 1 | 2 | 3 | null =>

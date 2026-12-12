@@ -190,6 +190,54 @@ describe("IELTS coach", () => {
     expect(ok.step.generate).toContain("Praise");
     expect(ok.step.generate).toContain('"Do you like music?"');
     expect(m.currentQuestion()?.id).toBe("c2");
+    expect(ok.step.events?.[0]).toMatchObject({
+      kind: "retry_result",
+      data: { ok: true, said: "I goed", better: "I went" },
+    });
+  });
+
+  it("reports a failed retry after the second try", () => {
+    const m = createMachine(ctx("ielts_coach", coachPlan));
+    m.start();
+    m.onAnswer("Yesterday I goed to the park.");
+    m.afterReply([item({ action: "explicit", severity: 3 })]);
+    m.onAnswer("Yesterday I goed.");
+    const done = m.onAnswer("Yesterday I goed home.");
+    expect(done.step.generate).toContain("Accept it kindly");
+    expect(done.step.events?.[0]).toMatchObject({ kind: "retry_result", data: { ok: false } });
+  });
+
+  it("judges each review drill from the plan's corrected form", () => {
+    const clock = { t: 0 };
+    const drillPlan = plan("ielts_coach", [q("c1", 1, "What do you do?")], {
+      minutes: 15,
+      review_items: [
+        {
+          mistake_key: "article:missing_the",
+          prompt: "Say it right.",
+          said: "to market",
+          better: "to the market",
+        },
+        { mistake_key: "tense:irregular_past", prompt: "Again.", said: "I goed", better: "I went" },
+      ],
+    });
+    const m = createMachine(ctx("ielts_coach", drillPlan, clock));
+    m.start();
+    clock.t = 14 * 60_000;
+    m.onAnswer("I am a nurse.");
+    m.afterReply([]);
+    const first = m.onAnswer("I went to the market.");
+    expect(first.step.events).toEqual([
+      {
+        kind: "drill_result",
+        data: { mistake_key: "article:missing_the", ok: true, said: "to market", better: "to the market" },
+      },
+      { kind: "start_drill", data: { mistake_key: "tense:irregular_past" } },
+    ]);
+    m.afterReply([]);
+    const last = m.onAnswer("I goed home.");
+    expect(last.step.end).toBe("completed");
+    expect(last.step.events?.[0]).toMatchObject({ kind: "drill_result", data: { ok: false } });
   });
 
   it("keeps time for the review drill and then closes", () => {

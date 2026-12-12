@@ -22,13 +22,15 @@ describe("rubric prompt", () => {
     expect(p.system).not.toContain("{{DESCRIPTORS}}");
     expect(p.system).toMatch(/Band 9/i);
     expect(p.system).not.toContain("<!--"); // the maintainer note is stripped
-    expect(p.version).toMatch(/^rubric\/v1#[0-9a-f]{12}$/);
+    expect(p.version).toMatch(/^rubric\/v2#[0-9a-f]{12}$/);
+    expect(p.system).not.toContain("{{TAXONOMY}}");
+    expect(p.system).toContain("article:missing_before_singular_count_noun");
     expect((await loadRubricPrompt()).version).toBe(p.version);
   });
   it("asks for every field in strict mode", () => {
     expect(RUBRIC_JSON_SCHEMA).toMatchObject({
       additionalProperties: false,
-      required: ["fc", "lr", "gra", "errors", "intelligibility_notes"],
+      required: ["fc", "lr", "gra", "errors", "intelligibility_notes", "pattern_checks"],
     });
   });
   it("puts the question, the transcript with fillers and the measured features in the user message", () => {

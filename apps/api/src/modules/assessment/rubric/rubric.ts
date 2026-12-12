@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { ConfigError } from "../../../lib/errors.js";
 import { shortHash } from "../../../lib/hash.js";
 import { withRetry, type RetryPolicy, type Sleep, realSleep } from "../../../lib/retry.js";
+import { MISTAKE_TAXONOMY } from "../../content/taxonomy.js";
 import type { JsonLlm } from "../providers/types.js";
 import {
   RubricOutSchema,
@@ -14,7 +15,7 @@ import {
 } from "../types.js";
 
 export const PROMPTS_DIR = fileURLToPath(new URL("../../../../prompts/", import.meta.url));
-export const DEFAULT_RUBRIC_FILE = "rubric/v1.md";
+export const DEFAULT_RUBRIC_FILE = "rubric/v2.md";
 export const DEFAULT_DESCRIPTORS_FILE = "descriptors/ielts_speaking_paraphrase_v1.md";
 
 export interface RubricPrompt {
@@ -34,8 +35,13 @@ export async function loadRubricPrompt(
     .trim();
   if (!template.includes("{{DESCRIPTORS}}"))
     throw new ConfigError(`${rubricFile} has no {{DESCRIPTORS}} slot`);
-  const system = template.replace("{{DESCRIPTORS}}", descriptors);
+  const system = template.replace("{{DESCRIPTORS}}", descriptors).replace("{{TAXONOMY}}", taxonomyList());
   return { system, version: `${rubricFile.replace(/\.md$/, "")}#${shortHash(system)}` };
+}
+
+/** The mistake keys, one line each, for rubric v2's {{TAXONOMY}} slot. */
+export function taxonomyList(): string {
+  return MISTAKE_TAXONOMY.map((t) => `- ${t.key}: ${t.description}`).join("\n");
 }
 
 const criterionSchema = {
@@ -53,7 +59,7 @@ const criterionSchema = {
 export const RUBRIC_JSON_SCHEMA: Record<string, unknown> = {
   type: "object",
   additionalProperties: false,
-  required: ["fc", "lr", "gra", "errors", "intelligibility_notes"],
+  required: ["fc", "lr", "gra", "errors", "intelligibility_notes", "pattern_checks"],
   properties: {
     fc: criterionSchema,
     lr: criterionSchema,
@@ -63,17 +69,31 @@ export const RUBRIC_JSON_SCHEMA: Record<string, unknown> = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["quote", "fix", "category", "kind", "severity"],
+        required: ["quote", "fix", "category", "kind", "severity", "mistake_key"],
         properties: {
           quote: { type: "string" },
           fix: { type: "string" },
           category: { type: "string" },
           kind: { type: "string", enum: ["error", "variety", "style"] },
           severity: { type: "string", enum: ["minor", "major"] },
+          mistake_key: { type: "string" },
         },
       },
     },
     intelligibility_notes: { type: "array", items: { type: "string" } },
+    pattern_checks: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["mistake_key", "used_correctly", "quote"],
+        properties: {
+          mistake_key: { type: "string" },
+          used_correctly: { type: "boolean" },
+          quote: { type: "string" },
+        },
+      },
+    },
   },
 };
 
@@ -112,6 +132,13 @@ export function buildUserMessage(transcript: Transcript, features: Features, ctx
     "",
     "Measured features (rates are per minute unless named per 100 words; pauses in seconds):",
     JSON.stringify(measured),
+    ...(ctx.openPatterns?.length
+      ? [
+          "",
+          "Open mistake patterns for this learner (fill pattern_checks only for these keys):",
+          ...ctx.openPatterns.map((p) => `- ${p.key}: ${p.description}`),
+        ]
+      : []),
   ].join("\n");
 }
 
@@ -151,6 +178,7 @@ export function keepVerifiedQuotes(
     gra: crit(out.gra),
     errors: out.errors.filter((e) => ok(e.quote)),
     intelligibility_notes: out.intelligibility_notes,
+    ...(out.pattern_checks ? { pattern_checks: out.pattern_checks.filter((p) => ok(p.quote)) } : {}),
   };
   return { out: result, dropped };
 }

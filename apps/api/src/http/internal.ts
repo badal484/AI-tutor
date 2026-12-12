@@ -62,7 +62,7 @@ export function internalRouter(sessions: SessionsService, secret: string | undef
     guard,
     route(async (req, res) => {
       const b = EventSchema.parse(req.body);
-      res.json(await sessions.event(param(req, "id"), epoch(req), b.fsm_seq, b.kind, b.fsm_state));
+      res.json(await sessions.event(param(req, "id"), epoch(req), b.fsm_seq, b.kind, b.fsm_state, b.data));
     }),
   );
   r.post(
