@@ -1,6 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
 import { ConfigError, NonRetryableError, ProviderError } from "../../../lib/errors.js";
+import { SpanKind } from "@opentelemetry/api";
+import { annotate, inSpan, llmAttributes, tokenAttributes } from "../../../platform/tracing.js";
 import { statusIsRetryable, type Embedder, type JsonLlm, type JsonLlmRequest } from "./types.js";
 
 function mapHttpError(provider: string, err: unknown): Error {
@@ -11,6 +13,19 @@ function mapHttpError(provider: string, err: unknown): Error {
   if (status === 400 || status === 404)
     return new NonRetryableError(`${provider} rejected the request: ${message}`);
   return new ProviderError(`${provider} failed: ${message}`, provider, statusIsRetryable(status), status);
+}
+
+/** The llm.call span (LLD observability): names and counts only, never the prompt or the reply. */
+function llmSpan(llm: { provider: string; model: string }, req: JsonLlmRequest) {
+  return {
+    kind: SpanKind.CLIENT,
+    attributes: llmAttributes({
+      provider: llm.provider,
+      model: llm.model,
+      prompt: req.schemaName,
+      promptVersion: req.promptVersion,
+    }),
+  };
 }
 
 function parseJson(provider: string, text: string | undefined | null): unknown {
@@ -32,7 +47,11 @@ export class GeminiJsonLlm implements JsonLlm {
     readonly model: string,
   ) {}
 
-  async generateJson(req: JsonLlmRequest): Promise<unknown> {
+  generateJson(req: JsonLlmRequest): Promise<unknown> {
+    return inSpan("llm.call", llmSpan(this, req), () => this.call(req));
+  }
+
+  private async call(req: JsonLlmRequest): Promise<unknown> {
     if (!this.apiKey) throw new ConfigError("GEMINI_API_KEY is not set");
     this.client ??= new GoogleGenAI({ apiKey: this.apiKey });
     let text: string | undefined;
@@ -48,6 +67,14 @@ export class GeminiJsonLlm implements JsonLlm {
         },
       });
       text = res.text;
+      const u = res.usageMetadata;
+      annotate(
+        tokenAttributes({
+          input: u?.promptTokenCount,
+          output: u?.candidatesTokenCount,
+          cached: u?.cachedContentTokenCount,
+        }),
+      );
     } catch (err) {
       throw mapHttpError("gemini", err);
     }
@@ -65,7 +92,11 @@ export class OpenAiJsonLlm implements JsonLlm {
     readonly model: string,
   ) {}
 
-  async generateJson(req: JsonLlmRequest): Promise<unknown> {
+  generateJson(req: JsonLlmRequest): Promise<unknown> {
+    return inSpan("llm.call", llmSpan(this, req), () => this.call(req));
+  }
+
+  private async call(req: JsonLlmRequest): Promise<unknown> {
     if (!this.apiKey) throw new ConfigError("OPENAI_API_KEY is not set");
     this.client ??= new OpenAI({ apiKey: this.apiKey });
     let text: string | null | undefined;
@@ -83,6 +114,13 @@ export class OpenAiJsonLlm implements JsonLlm {
         },
       });
       text = res.choices[0]?.message?.content;
+      annotate(
+        tokenAttributes({
+          input: res.usage?.prompt_tokens,
+          output: res.usage?.completion_tokens,
+          cached: res.usage?.prompt_tokens_details?.cached_tokens,
+        }),
+      );
     } catch (err) {
       throw mapHttpError("openai", err);
     }

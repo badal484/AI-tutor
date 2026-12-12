@@ -4,6 +4,7 @@ import type { PipelineDeps } from "../modules/assessment/pipeline.js";
 import type { LessonPlanner } from "../modules/content/planner.js";
 import type { StorageProvider } from "../modules/storage/types.js";
 import type { Notifier } from "../modules/notifications/notifier.js";
+import type { TraceStore } from "../platform/langfuse.js";
 
 /** The learner-memory module (LearnerMemory) plugs in here; noMemory learns nothing. */
 export interface LearnerMemoryHook {
@@ -58,6 +59,8 @@ export interface WorkflowDeps {
   billing: BillingJobs;
   notifier: Notifier;
   published: () => Promise<PublishedAgreement>;
+  /** LLM traces to delete with the learner (Langfuse); none when Langfuse is not configured. */
+  traces?: TraceStore;
   appUrl: string;
   now: () => Date;
 }

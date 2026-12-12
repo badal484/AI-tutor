@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { loadEnv } from "./config.js";
 import { initErrorReporting, reportError } from "./errors.js";
 import { runSession } from "./livekit/entry.js";
+import { initTracing } from "./tracing.js";
 
 /**
  * The tutor's LiveKit agent server. LiveKit dispatches one job per lesson room (explicit dispatch by
@@ -19,10 +20,11 @@ export default defineAgent<ProcData>({
   },
   entry: async (ctx: JobContext<ProcData>) => {
     const env = loadEnv();
+    const flushTraces = await initTracing(env);
     await initErrorReporting(env);
     const vad = ctx.proc.userData.vad ?? (await silero.VAD.load());
     try {
-      await runSession(ctx, env, vad);
+      await runSession(ctx, env, vad, flushTraces);
     } catch (err) {
       reportError(err, { room: ctx.room.name });
       throw err;

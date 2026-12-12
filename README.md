@@ -154,6 +154,8 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `OPENAI_API_KEY` (agent)                                                                                        | the fallback LLM when Gemini is slow or down               | optional                    |
 | `METRICS_TOKEN`, `METRICS_PORT`                                                                                 | the scrape token for `/metrics`; the worker's metrics port | monitoring                  |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` (API, worker and agent)                                    | error reports to Sentry, with personal data stripped       | optional                    |
+| `OTLP_TRACES_URL`, `OTLP_TRACES_HEADERS` (API, worker and agent)                                                | traces to Grafana Tempo (or any OTLP/HTTP backend)         | optional                    |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` (API, worker and agent)                       | LLM call spans to Langfuse; deleted with the learner       | optional                    |
 | `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                                                                           | the region's agent pool; a regional Deepgram host          | optional                    |
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
@@ -343,9 +345,27 @@ outbox rows stuck for 20 attempts; and lessons that hit an unrecoverable pipelin
 set to collect no user details, headers, cookies, bodies, query strings or local variables, and each
 event is scrubbed again before it is sent.
 
-Not built yet: traces (OpenTelemetry to Langfuse and Tempo) and PostHog product events. The learner
-signals that the canary guard reads (thumbs, "that wasn't wrong", disputes) are already rows in
-Postgres.
+**Traces.** The API, the worker and the agent write OpenTelemetry spans and send them when
+`OTLP_TRACES_URL` (Grafana Tempo) or the Langfuse keys are set; without either, tracing costs nothing.
+A lesson's trace id is its session id written as 32 hex digits, so a learner's complaint leads straight
+to the lesson's trace.
+
+| Span                                            | Written by | What it holds                                                                         |
+| ----------------------------------------------- | ---------- | ------------------------------------------------------------------------------------- |
+| `session` (`session.resume` after a reconnect)  | agent      | hashed user id, mode, release variant, prompt name and version, region, end reason    |
+| `turn.{idx}`                                    | agent      | `eot_ms`, `llm_ttft_ms`, `tts_ttfb_ms`, `e2e_ms`, interrupted, STT and LLM provider   |
+| `llm.call`                                      | both       | model, prompt name and version, input, cached and output tokens                       |
+| `score_answer`, `session_wrapup` and other jobs | worker     | linked to the lesson; attempt, engine or report version, one `score.*` child per step |
+| `GET /v1/me` and every other request            | API        | route template, status, hashed user id; linked to the lesson for session routes       |
+
+Langfuse receives only the `llm.call` spans, grouped by session and hashed user; deleting an account
+deletes that learner's Langfuse traces too. Tempo keeps everything for as long as its retention is set
+(set it to 30 days, as the privacy table says). Spans never hold what a learner said, a prompt's text or
+a model's reply. LiveKit's own built-in telemetry is not turned on, because its spans can carry
+transcripts.
+
+Not built yet: PostHog product events. The learner signals that the canary guard reads (thumbs, "that
+wasn't wrong", disputes) are already rows in Postgres.
 
 ## API
 

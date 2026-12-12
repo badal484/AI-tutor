@@ -4,6 +4,7 @@ import { logger } from "../lib/logger.js";
 import { emit } from "../platform/outbox.js";
 import type { JobInput, WorkflowDef } from "../platform/jobs.js";
 import type { WorkflowDeps } from "./deps.js";
+import { shortHash } from "../lib/hash.js";
 
 const TWO_HOURS_MS = 2 * 3600_000;
 export const EXPORT_TTL_MS = 7 * 86_400_000;
@@ -101,6 +102,8 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
         [userId],
       );
       for (const e of exports) await d.storage.delete({ key: e.object_key, fileId: e.file_id ?? undefined });
+      // LLM traces are tagged with the same short hash the logs use, never the raw id.
+      const traces = d.traces ? await d.traces.deleteUser(shortHash(userId)) : 0;
 
       const { rows: tables } = await d.db.query<{ table_name: string }>(
         `select c.table_name from information_schema.columns c
@@ -132,11 +135,11 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
           role: "system",
           action: "user.deleted",
           target: userId,
-          after: { audio_deleted: audio },
+          after: { audio_deleted: audio, traces_deleted: traces },
         });
       });
       logger.info({ userId, audio, removed }, "user deleted");
-      return { audio, removed };
+      return { audio, traces, removed };
     },
   };
 

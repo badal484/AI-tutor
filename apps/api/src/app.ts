@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { context, SpanKind, SpanStatusCode, trace, type Span } from "@opentelemetry/api";
 import express, { type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { pinoHttp } from "pino-http";
@@ -14,6 +15,7 @@ import { shortHash } from "./lib/hash.js";
 import { logger } from "./lib/logger.js";
 import { reportError } from "./platform/errors.js";
 import { httpMetrics, metricsHandler, routeLabel, setDbGaugeSource } from "./platform/metrics.js";
+import { sessionLinks, tracer } from "./platform/tracing.js";
 import { PILOT_QUESTIONS } from "./modules/pilot/questions.js";
 import { ACCENT_GROUPS, NewItemSchema, PILOT_CONSENT_VERSION } from "./modules/pilot/types.js";
 
@@ -29,6 +31,41 @@ function traceIds(req: Request, res: Response): Record<string, string | undefine
     user_id_hash: userId ? shortHash(userId) : undefined,
   };
 }
+/**
+ * One `http request` span per call (LLD observability): a root span named by method and route template,
+ * linked to the lesson when the path names a session. A no-op until tracing is on.
+ */
+function httpTracing(req: Request, res: Response, next: NextFunction): void {
+  if (req.path === "/metrics" || req.path === "/healthz") return next();
+  const { session_id } = traceIds(req, res);
+  const span: Span = tracer.startSpan(req.method, {
+    kind: SpanKind.SERVER,
+    root: true,
+    links: sessionLinks(session_id),
+    attributes: { "http.request.method": req.method, ...(session_id ? { session_id } : {}) },
+  });
+  res.locals.span = span;
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    const r = routeLabel(req);
+    const ids = traceIds(req, res);
+    span.updateName(`${req.method} ${r}`);
+    span.setAttributes({
+      "http.route": r,
+      "http.response.status_code": res.statusCode,
+      ...(ids.request_id ? { request_id: ids.request_id } : {}),
+      ...(ids.user_id_hash ? { "user.id_hash": ids.user_id_hash } : {}),
+    });
+    if (res.statusCode >= 500 || !res.writableFinished) span.setStatus({ code: SpanStatusCode.ERROR });
+    span.end();
+  };
+  res.on("finish", end);
+  res.on("close", end);
+  context.with(trace.setSpan(context.active(), span), next);
+}
+
 const route =
   (fn: Handler) =>
   (req: Request, res: Response, next: NextFunction): void => {
@@ -53,6 +90,7 @@ export function createApp(c: Container, core?: Core): express.Express {
     res.setHeader("referrer-policy", "no-referrer");
     next();
   });
+  app.use(httpTracing);
   app.use(httpMetrics);
   app.use(
     pinoHttp({
@@ -60,7 +98,13 @@ export function createApp(c: Container, core?: Core): express.Express {
       genReqId: (_req, res) => res.locals.requestId as string,
       customProps: (req, res) => {
         const { session_id, user_id_hash } = traceIds(req as Request, res as Response);
-        return { ...(session_id ? { session_id } : {}), ...(user_id_hash ? { user_id_hash } : {}) };
+        const span = (res as Response).locals.span as Span | undefined;
+        const traceId = span?.isRecording() ? span.spanContext().traceId : undefined;
+        return {
+          ...(session_id ? { session_id } : {}),
+          ...(user_id_hash ? { user_id_hash } : {}),
+          ...(traceId ? { trace_id: traceId } : {}),
+        };
       },
     }),
   );

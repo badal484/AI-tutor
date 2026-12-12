@@ -13,6 +13,9 @@ export default defineConfig({
       GEMINI_API_KEY: "",
       OPENAI_API_KEY: "",
       IMAGEKIT_PRIVATE_KEY: "",
+      OTLP_TRACES_URL: "",
+      LANGFUSE_PUBLIC_KEY: "",
+      LANGFUSE_SECRET_KEY: "",
     },
   },
 });

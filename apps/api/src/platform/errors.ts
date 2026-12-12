@@ -97,6 +97,8 @@ export async function initErrorReporting(env: SentrySettings, service: string): 
       stackFrameVariables: false,
     },
     tracesSampleRate: 0,
+    // Traces go through our own OpenTelemetry provider (platform/tracing); Sentry only reports errors.
+    enableOpenTelemetrySetup: false,
     initialScope: { tags: { service } },
     beforeSend: (event) => scrubEvent(event as unknown as ScrubbableEvent) as unknown as typeof event,
   });

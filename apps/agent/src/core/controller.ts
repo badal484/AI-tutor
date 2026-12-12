@@ -17,6 +17,7 @@ import { encodeTurn, type TurnRecorder } from "./recorder.js";
 import { SCRIPT } from "./scripts.js";
 import { Timers, type Scheduler } from "./timers.js";
 import { FlagErrorSchema } from "./tools.js";
+import type { TurnTrace } from "../tracing.js";
 
 /** What the controller needs from the voice layer (LiveKit in production, a fake in tests). */
 export interface Voice {
@@ -51,6 +52,8 @@ export interface ControllerDeps {
   opus?: boolean;
   heartbeatMs?: number;
   reconnectWindowMs?: number;
+  /** The lesson's trace: a span per tutor turn with its hop latencies (optional). */
+  trace?: TurnTrace;
 }
 
 interface Segment {
@@ -232,18 +235,12 @@ export class SessionController {
     const now = this.d.scheduler.now();
     if (text.trim()) {
       const idx = this.nextIdx++;
+      const latency = this.latency.take();
       this.d.writer.push({
         kind: "turn",
-        turn: this.turn({
-          idx,
-          speaker: "tutor",
-          text,
-          startMs: now,
-          endMs: now,
-          interrupted,
-          latency: this.latency.take(),
-        }),
+        turn: this.turn({ idx, speaker: "tutor", text, startMs: now, endMs: now, interrupted, latency }),
       });
+      this.d.trace?.turn(idx, { latency, interrupted, endMs: Date.now() });
       this.recent.push({ speaker: "tutor", text });
     }
     const { violation } = this.machine.afterReply(this.flagged);
@@ -529,6 +526,7 @@ export class SessionController {
   finish(reason: EndReason, o: { silent?: boolean; skipEnd?: boolean } = {}): Promise<void> {
     if (this.finished) return this.finished;
     this.endReason = reason;
+    this.d.trace?.end(reason);
     this.finished = (async () => {
       this.timers.clearAll();
       if (this.collectedMeta && !o.skipEnd) await this.releaseCollected(this.collectedMeta);
