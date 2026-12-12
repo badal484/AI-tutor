@@ -5,6 +5,7 @@ import { pinoHttp } from "pino-http";
 import { ZodError } from "zod";
 import type { Container } from "./container.js";
 import type { Core } from "./core.js";
+import { adminRouter } from "./http/admin.js";
 import { internalRouter } from "./http/internal.js";
 import { v1Router } from "./http/v1.js";
 import { makeAuth } from "./http/auth.js";
@@ -49,7 +50,7 @@ export function createApp(c: Container, core?: Core): express.Express {
         "access-control-allow-headers",
         "authorization, content-type, idempotency-key, x-grader-token, x-recorder-token",
       );
-      res.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
+      res.setHeader("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     }
     if (req.method === "OPTIONS") {
       res.status(204).end();
@@ -60,7 +61,11 @@ export function createApp(c: Container, core?: Core): express.Express {
   // The agent's turn writes carry word timings, so /internal takes larger JSON bodies.
   const smallJson = express.json({ limit: "100kb" });
   const agentJson = express.json({ limit: "1mb" });
-  app.use((req, res, next) => (req.path.startsWith("/internal/") ? agentJson : smallJson)(req, res, next));
+  // Payment webhooks are signed over the raw bytes, so their route reads the body itself.
+  app.use((req, res, next) => {
+    if (req.path.startsWith("/webhooks/") && req.path !== "/webhooks/livekit") return next();
+    return (req.path.startsWith("/internal/") ? agentJson : smallJson)(req, res, next);
+  });
 
   app.get("/healthz", (_req, res) => {
     res.json({ ok: true });
@@ -168,7 +173,20 @@ export function createApp(c: Container, core?: Core): express.Express {
         res.json(await core.sessions.onLiveKitEvent(ev.event, ev.room));
       }),
     );
+    // Stripe, the App Store and Google Play: verified, stored once, queued, answered fast.
+    app.post(
+      "/webhooks/:provider",
+      express.raw({ type: "*/*", limit: "256kb" }),
+      route(async (req, res) => {
+        const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        const headers: Record<string, string | undefined> = {};
+        for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v.join(",") : v;
+        const out = await core.billing.receiveWebhook(String(req.params.provider), raw, headers);
+        res.json({ received: true, duplicate: out.duplicate });
+      }),
+    );
     app.use("/internal", internalRouter(core.sessions, c.env.INTERNAL_SERVICE_SECRET));
+    app.use("/admin", adminRouter({ db: core.db, auth: core.auth, admin: core.admin }));
     app.use(
       "/v1",
       v1Router({
@@ -180,6 +198,7 @@ export function createApp(c: Container, core?: Core): express.Express {
         planner: core.planner,
         memory: core.memory,
         storage: c.storage,
+        billing: core.billing,
       }),
     );
   }

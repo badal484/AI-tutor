@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Db } from "../db/db.js";
 import { one } from "../db/db.js";
 import { ApiError } from "../lib/errors.js";
+import { newId } from "../lib/ids.js";
 import { MODES } from "../modules/config/runtime.js";
 import type { LessonPlanner } from "../modules/content/planner.js";
 import { ParamsPatchSchema } from "../modules/memory/params.js";
@@ -10,6 +11,7 @@ import type { LearnerMemory } from "../modules/memory/service.js";
 import { CorrectionFeedbackSchema, DisputeSchema, type ReportsService } from "../modules/reports/service.js";
 import { CreateSessionSchema } from "../modules/sessions/schemas.js";
 import type { SessionsService } from "../modules/sessions/service.js";
+import type { BillingService } from "../modules/billing/service.js";
 import type { StorageProvider } from "../modules/storage/types.js";
 import { ConsentSchema, ProfilePatchSchema, type UsersService } from "../modules/users/service.js";
 import { withIdempotency } from "./idempotency.js";
@@ -26,6 +28,7 @@ export interface V1Deps {
   planner: LessonPlanner;
   memory: LearnerMemory;
   storage: StorageProvider;
+  billing: BillingService;
 }
 
 const uuidParam = (v: string, what: string): string => {
@@ -281,5 +284,59 @@ export function v1Router(d: V1Deps): Router {
       );
     }),
   );
+  // Billing (LLD billing flow): plans for the learner's price region, Stripe Checkout and its customer
+  // portal on the web, and in-app purchases the phone reports for the store to confirm.
+  r.get(
+    "/billing/plans",
+    route(async (req, res) => void res.json(await d.billing.plans(uid(req)))),
+  );
+  r.post(
+    "/billing/checkout",
+    route(async (req, res) => {
+      const b = z
+        .object({ plan_code: z.string().min(1).max(60) })
+        .strict()
+        .parse(req.body);
+      const out = await withIdempotency(d.db, req, "billing-checkout", async () => ({
+        status: 201,
+        body: await d.billing.checkout(
+          uid(req),
+          b.plan_code,
+          `checkout:${uid(req)}:${req.header("idempotency-key") ?? newId()}`,
+        ),
+      }));
+      res.status(out.status).json(out.body);
+    }),
+  );
+  r.post(
+    "/billing/portal",
+    route(async (req, res) => void res.status(201).json(await d.billing.portal(uid(req)))),
+  );
+  r.post(
+    "/billing/iap",
+    route(async (req, res) => {
+      const b = z
+        .discriminatedUnion("provider", [
+          z
+            .object({
+              provider: z.literal("apple"),
+              signed_transaction: z.string().min(20).max(20_000).optional(),
+              transaction_id: z.string().min(1).max(64).optional(),
+            })
+            .strict(),
+          z
+            .object({
+              provider: z.literal("google_play"),
+              purchase_token: z.string().min(10).max(4096),
+              product_id: z.string().min(1).max(200).optional(),
+            })
+            .strict(),
+        ])
+        .parse(req.body);
+      const { provider, ...input } = b;
+      res.json(await d.billing.linkPurchase(uid(req), provider, input));
+    }),
+  );
+
   return r;
 }
