@@ -12,6 +12,10 @@ Built so far:
   (profile, consents, sessions, reports, progress, disputes, data export and account deletion), the
   internal API the voice agent calls, and background jobs (scoring, session wrap-up, privacy, sweeps)
   driven from an outbox, run inline or on Hatchet.
+- **Live voice tutor:** the LiveKit agent that runs each lesson: Deepgram Flux speech to text,
+  Gemini Flash-Lite replies, Deepgram Aura-2 voices, each with a fallback; the scripted IELTS
+  examiner with part 2 timers, coaching, interview and conversation modes, the correction policy,
+  turn recording, billing heartbeats, reconnects and resuming after a restart.
 
 ## What's in the repo
 
@@ -34,6 +38,12 @@ apps/
     migrations/               Postgres schema, applied in order on start or by `npm run migrate`
     prompts/                  rubric prompt and band descriptors (versioned by content hash)
     test/                     vitest suite; every provider is mocked, no keys needed
+  agent/    Node 22 + TypeScript LiveKit agent: one job per lesson room
+    src/core/                 session controller, lesson state machines, correction policy, prompt,
+                              turn recorder, billing clock (no LiveKit imports: unit-tested alone)
+    src/api/                  the API client, service tokens and the ordered write queue
+    src/livekit/              LiveKit wiring: models with fallbacks, the voice.Agent, room events
+    test/                     vitest suite on a manual clock; no keys or network needed
   web/      React (Vite): record, upload and blind-grading pages for the pilot
   mobile/   reserved for the React Native CLI learner app (not started)
 ```
@@ -44,7 +54,7 @@ Needs Node 22 and ffmpeg (`brew install ffmpeg`, `sudo apt install ffmpeg`, or `
 
 ```bash
 npm install
-npm test            # the API and web test suites
+npm test            # the API, agent and web test suites
 npm run lint && npm run typecheck && npm run build
 ```
 
@@ -72,6 +82,34 @@ worker as its own process: `npm run worker -w @ai-tutor/api` (or `node dist/work
 Every job is triggered by a row in the `outbox` table, so an event is never lost if a job engine is
 down, and every job records its run in `job_runs`, so a retried event does no work twice.
 
+### The voice agent
+
+```bash
+cp apps/agent/.env.example apps/agent/.env   # API address, the shared secret, LiveKit and provider keys
+npm run dev -w @ai-tutor/agent               # joins LiveKit as AGENT_NAME and waits for lessons
+```
+
+The API creates each lesson's room with a token that dispatches the agent by name and carries the
+session id. The agent bootstraps from the API (plan, learner card, runtime config, saved state),
+then runs the lesson:
+
+- **Turn taking:** Flux decides when a turn ends and can end it early (eager end of turn), so the
+  reply starts drafting while the learner finishes. A2/B1 learners get 0.3 s more pause before the
+  turn ends. If Flux fails, Nova-3 takes over with LiveKit's turn detector model.
+- **What the tutor says:** code decides, the LLM only words it. The IELTS mock is the examiner's
+  fixed script with the part 2 timers (one minute to prepare, two minutes to talk, ending early after
+  10 s of silence once a minute has passed). Other modes give the LLM one instruction per turn and
+  a correction allowance; the tutor reports language points with `flag_error`, and a standard form
+  of any major variety of English is never corrected.
+- **Saving:** each answer is cut from the learner's microphone with 300 ms either side, encoded as
+  Opus, uploaded and saved in order. If the API is down, up to 50 turns wait and are retried.
+- **Time and money:** a heartbeat every 15 s reports billable time (time disconnected doesn't count).
+  When minutes run out the tutor says a closing line and ends; it also stops at the session's
+  maximum length on its own if the API can't be reached.
+- **Drops and restarts:** if the learner drops, the lesson clock stops and the tutor waits 60 s.
+  A restarted agent resumes from the saved state with "Sorry, I lost you for a moment". A newer
+  agent fences the old one out (epoch), which then stops without writing.
+
 ## Keys and accounts
 
 All keys come from environment variables (`apps/api/.env` locally, the host's secret settings in
@@ -94,6 +132,11 @@ production). `.env` is gitignored; `apps/api/.env.example` lists every setting.
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud rooms, tokens and webhooks              | live sessions               |
 | `HATCHET_CLIENT_TOKEN`                                 | Hatchet Cloud for background jobs                     | `JOB_RUNNER=hatchet`        |
 | `RESEND_API_KEY`, `EMAIL_FROM`                         | emails (export ready, report ready)                   | optional                    |
+| `API_BASE_URL` (agent)                                 | where the agent reaches the API's `/internal` routes  | live sessions               |
+| `DEEPGRAM_API_KEY` (agent)                             | Flux and Nova-3 live speech to text, Aura-2 voices    | live sessions               |
+| `GOOGLE_API_KEY` (agent)                               | Gemini replies and the Gemini fallback voice          | live sessions               |
+| `OPENAI_API_KEY` (agent)                               | the fallback LLM when Gemini is slow or down          | optional                    |
+| `AGENT_NAME`, `DEEPGRAM_HOST` (agent)                  | the region's agent pool; a regional Deepgram host     | optional                    |
 
 A missing key fails at the step that needs it, with the setting's name in the message; nothing
 falls back silently.
@@ -192,3 +235,10 @@ docker run -p 8080:8080 --env-file apps/api/.env -v "$PWD/pilot-data:/app/apps/a
 ```
 
 The image includes ffmpeg, which the API needs to convert browser recordings.
+
+```bash
+docker build -f apps/agent/Dockerfile -t ai-tutor-agent .
+docker run --env-file apps/agent/.env ai-tutor-agent
+```
+
+The agent image downloads the VAD and turn detector model files while it builds.

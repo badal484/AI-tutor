@@ -355,7 +355,7 @@ export class SessionsService {
         reason: old.end_reason,
       });
     }
-    const [card, consents, bal, recent, last] = await Promise.all([
+    const [card, consents, bal, recent, last, prior] = await Promise.all([
       this.d.cards.card(this.d.db, s.user_id),
       this.d.users.consents(s.user_id),
       this.d.usage.balance(this.d.db, s.user_id),
@@ -372,6 +372,12 @@ export class SessionsService {
       one<{ idx: number | null }>(this.d.db, "select max(idx) as idx from turns where session_id = $1", [
         sessionId,
       ]),
+      // The recording-and-scoring notice is spoken in a learner's first session (Global-readiness review).
+      one<{ n: number }>(
+        this.d.db,
+        "select count(*)::int as n from sessions where user_id = $1 and id <> $2 and status = 'ended'",
+        [s.user_id, sessionId],
+      ),
     ]);
     const serviceToken = this.d.serviceSecret
       ? signServiceToken(this.d.serviceSecret, { sid: s.id, epoch: s.agent_epoch })
@@ -395,6 +401,7 @@ export class SessionsService {
       billable_s: s.billable_s,
       remaining_s: bal.remainingSeconds,
       max_session_s: s.runtime_config.max_session_s,
+      first_session: Number(prior?.n ?? 0) === 0,
     };
   }
 

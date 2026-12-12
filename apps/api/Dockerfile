@@ -4,6 +4,7 @@ WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/agent/package.json apps/agent/
 RUN npm ci -w @ai-tutor/api --include-workspace-root
 COPY tsconfig.base.json ./
 COPY apps/api apps/api
@@ -17,6 +18,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/agent/package.json apps/agent/
 RUN npm ci -w @ai-tutor/api --omit=dev && npm cache clean --force
 COPY --from=build /repo/apps/api/dist apps/api/dist
 COPY apps/api/prompts apps/api/prompts
