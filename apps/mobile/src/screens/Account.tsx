@@ -5,6 +5,7 @@ import {
   formatDate,
   minutes,
   type ConsentKind,
+  planLabel,
 } from "@ai-tutor/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,12 +32,6 @@ import {
   styles,
   Toggle,
 } from "../ui";
-
-/** "free" -> "Free", "pro_monthly" -> "Pro monthly". */
-const planLabel = (code: string) => {
-  const s = code.replace(/_/g, " ");
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
 
 export function Account({ navigation }: TabProps<"Account">) {
   const { t } = useTranslation();

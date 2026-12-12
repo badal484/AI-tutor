@@ -72,8 +72,4 @@ export function Avatar({ name, large }: { name: string | null | undefined; large
   );
 }
 
-/** "free" -> "Free", "pro_monthly" -> "Pro monthly". */
-export const planLabel = (code: string) => {
-  const s = code.replace(/_/g, " ");
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
+export { planLabel } from "@ai-tutor/core";

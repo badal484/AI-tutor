@@ -179,3 +179,37 @@ export interface Placement {
 
 export type DisputeReason =
   "score_too_low" | "score_too_high" | "wrong_transcript" | "misheard_accent" | "other";
+
+/** GET /v1/billing/plans: the plans for the learner's price region and the plan they're on, if any. */
+export interface BillingPlan {
+  code: string;
+  name: string;
+  price_minor: number;
+  currency: string;
+  interval: "month" | "year";
+  voice_minutes: number;
+  mock_tests: number;
+  features: Record<string, unknown>;
+  /** Card payment through Stripe Checkout is switched on for this plan. */
+  stripe: boolean;
+  apple_product_id: string | null;
+  google_product_id: string | null;
+}
+
+export interface BillingPlans {
+  region: string;
+  current: {
+    plan_code: string | null;
+    provider: "stripe" | "apple" | "google_play" | string;
+    status: string;
+    period_end: string | null;
+    cancel_at: string | null;
+    can_manage_on_web: boolean;
+  } | null;
+  plans: BillingPlan[];
+}
+
+/** POST /v1/billing/iap: what the phone sends after the store confirms a purchase. */
+export type PurchaseReceipt =
+  | { provider: "apple"; signed_transaction?: string; transaction_id?: string }
+  | { provider: "google_play"; purchase_token: string; product_id?: string };

@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.js";
 import { ACCOUNT_CONSENTS, DAILY_MINUTES, EXPORT_POLL_MS, type ConsentKind } from "@ai-tutor/core";
 import { Icon } from "../icons.js";
 import { formatDate, minutes, useApi, useMe } from "../state.js";
 import { Avatar, Bar, PageHead, planLabel } from "../ui.js";
+import { BillingReturnNote } from "./Plans.js";
 
 export function Account() {
   const { t } = useTranslation();
@@ -63,6 +65,7 @@ export function Account() {
   return (
     <>
       <PageHead title={t("account.title")} />
+      <BillingReturnNote />
       {error && (
         <p className="error" role="alert">
           {error}
@@ -80,7 +83,7 @@ export function Account() {
         <section className="card">
           <div className="card-head">
             <div>
-              <p className="eyebrow">{t("account.plan", { plan: me.plan.code })}</p>
+              <p className="eyebrow">{t("account.planName", { plan: planLabel(me.plan.code) })}</p>
               <h2>{t("account.minutesTitle")}</h2>
             </div>
             <span className="tile">
@@ -99,6 +102,11 @@ export function Account() {
               date: formatDate(me.minutes.period_end),
             })}
           </p>
+          <div className="actions">
+            <Link to="/plans" className={me.plan.code === "free" ? "button accent" : "button secondary"}>
+              {me.plan.code === "free" ? t("billing.seePlans") : t("billing.manage")}
+            </Link>
+          </div>
         </section>
         <section className="card">
           <h2>{t("account.profile")}</h2>

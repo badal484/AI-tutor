@@ -1,10 +1,11 @@
 import { unconfiguredAuth, type AuthClient, type AuthUser } from "@ai-tutor/core";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createContext, useContext } from "react";
+import type { MfaClient, TotpFactor } from "../admin/mfa.js";
 
 export { unconfiguredAuth, type AuthClient, type AuthUser } from "@ai-tutor/core";
 
-export class SupabaseAuth implements AuthClient {
+export class SupabaseAuth implements AuthClient, MfaClient {
   readonly configured = true;
   private readonly sb: SupabaseClient;
 
@@ -33,13 +34,52 @@ export class SupabaseAuth implements AuthClient {
   async google(): Promise<void> {
     const { error } = await this.sb.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: window.location.origin },
+      // Staff come back to the console, everyone else to the learner app.
+      options: {
+        redirectTo: window.location.origin + (window.location.pathname.startsWith("/admin") ? "/admin" : ""),
+      },
     });
     if (error) throw new Error(error.message);
   }
 
   async signOut(): Promise<void> {
     await this.sb.auth.signOut();
+  }
+
+  // Two-factor sign-in for the staff console.
+  async level(): Promise<"aal1" | "aal2"> {
+    const { data, error } = await this.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error) throw new Error(error.message);
+    return data.currentLevel === "aal2" ? "aal2" : "aal1";
+  }
+
+  async factors(): Promise<TotpFactor[]> {
+    const { data, error } = await this.sb.auth.mfa.listFactors();
+    if (error) throw new Error(error.message);
+    return data.totp.map((f) => ({
+      id: f.id,
+      status: f.status === "verified" ? "verified" : "unverified",
+      name: f.friendly_name ?? null,
+    }));
+  }
+
+  async enroll(): Promise<{ id: string; qr: string; secret: string }> {
+    // An earlier half-finished set-up would block a new one with the same name, so clear it first.
+    for (const f of await this.factors()) {
+      if (f.status === "unverified") await this.sb.auth.mfa.unenroll({ factorId: f.id });
+    }
+    const { data, error } = await this.sb.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: "Authenticator app",
+      issuer: "AI Tutor staff",
+    });
+    if (error) throw new Error(error.message);
+    return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+  }
+
+  async verify(factorId: string, code: string): Promise<void> {
+    const { error } = await this.sb.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) throw new Error(error.message);
   }
 }
 

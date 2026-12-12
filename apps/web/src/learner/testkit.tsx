@@ -8,14 +8,20 @@ export { FakeAuth, FakeLive, FakeServer, me, type Call } from "@ai-tutor/core/te
 
 export function renderApp(
   path: string,
-  opts: { server: FakeServer; auth?: FakeAuth; live?: FakeLive; now?: () => number },
+  opts: {
+    server: FakeServer;
+    auth?: FakeAuth;
+    live?: FakeLive;
+    now?: () => number;
+    goTo?: (url: string) => void;
+  },
 ) {
   const auth = opts.auth ?? new FakeAuth();
   const live = opts.live ?? new FakeLive();
   const api = new LearnerApi(() => auth.token(), "http://api.test", opts.server.fetcher);
   const r = render(
     <MemoryRouter initialEntries={[path]}>
-      <LearnerApp auth={auth} services={{ api, live: () => live, now: opts.now }} />
+      <LearnerApp auth={auth} services={{ api, live: () => live, now: opts.now, goTo: opts.goTo }} />
     </MemoryRouter>,
   );
   return { ...r, auth, live, api };
