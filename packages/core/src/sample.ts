@@ -59,20 +59,21 @@ export function createSampleWorld(opts: { me?: (m: Me) => Me } = {}) {
     currency: "INR",
     features: {},
     stripe: true,
-    apple_product_id: null,
-    google_product_id: null,
+    // Store ids shaped like the ones set up in App Store Connect and Play Console (see apps/mobile).
+    apple_product_id: `com.aitutor.${p.code.replace(/_/g, ".")}`,
+    google_product_id: `${p.code.replace(/_/g, ".")}`,
   }));
-  let subscription: { code: string; end: number } | null = null;
+  let subscription: { code: string; end: number; provider: "stripe" | "apple" | "google_play" } | null = null;
   const billing = (): BillingPlans => ({
     region: "IN",
     current: subscription
       ? {
           plan_code: subscription.code,
-          provider: "stripe",
+          provider: subscription.provider,
           status: "active",
           period_end: iso(subscription.end),
           cancel_at: null,
-          can_manage_on_web: true,
+          can_manage_on_web: subscription.provider === "stripe",
         }
       : null,
     plans: PLANS,
@@ -384,22 +385,35 @@ export function createSampleWorld(opts: { me?: (m: Me) => Me } = {}) {
     .on("GET /v1/billing/plans", () => ({ body: billing() }))
     .on("POST /v1/billing/checkout", (c) => {
       // The preview has no card step: choosing a plan acts as if Stripe took the payment and came back.
-      const code = (c.body as { plan_code: string }).plan_code;
-      const plan = PLANS.find((p) => p.code === code)!;
-      subscription = { code, end: now + (plan.interval === "year" ? 365 : 30) * DAY };
-      const allowance = Math.round(plan.voice_minutes / (plan.interval === "year" ? 12 : 1)) * 60;
-      current = {
-        ...current,
-        plan: { code, status: "active", provider: "stripe", period_end: iso(subscription.end) },
-        minutes: {
-          ...current.minutes,
-          allowance_seconds: allowance,
-          remaining_seconds: allowance - current.minutes.used_seconds,
-        },
-      };
+      activate((c.body as { plan_code: string }).plan_code, "stripe");
       return { status: 201, body: { url: "https://demo.invalid/account?billing=success" } };
     })
+    .on("POST /v1/billing/iap", (c) => {
+      // The preview's pretend store sends the product id as its transaction id.
+      const b = c.body as { provider: "apple" | "google_play"; transaction_id?: string; product_id?: string };
+      const id = b.provider === "apple" ? b.transaction_id : b.product_id;
+      const plan = PLANS.find((p) => p.apple_product_id === id || p.google_product_id === id);
+      if (!plan)
+        return { status: 422, body: { error: { code: "unknown_product", message: "No such product" } } };
+      activate(plan.code, b.provider);
+      return { body: { plan_code: plan.code } };
+    })
     .on("POST /v1/billing/portal", { status: 201, body: { url: "https://demo.invalid/plans" } });
+
+  function activate(code: string, provider: "stripe" | "apple" | "google_play") {
+    const plan = PLANS.find((p) => p.code === code)!;
+    subscription = { code, end: now + (plan.interval === "year" ? 365 : 30) * DAY, provider };
+    const allowance = Math.round(plan.voice_minutes / (plan.interval === "year" ? 12 : 1)) * 60;
+    current = {
+      ...current,
+      plan: { code, status: "active", provider, period_end: iso(subscription.end) },
+      minutes: {
+        ...current.minutes,
+        allowance_seconds: allowance,
+        remaining_seconds: allowance - current.minutes.used_seconds,
+      },
+    };
+  }
 
   /** Ends a preview lesson: its report shows as "being written" for a few seconds, then appears. */
   function finish(id: string) {
