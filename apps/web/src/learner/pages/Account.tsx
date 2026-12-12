@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.js";
 import { ACCOUNT_CONSENTS, DAILY_MINUTES, EXPORT_POLL_MS, type ConsentKind } from "@ai-tutor/core";
+import { Icon } from "../icons.js";
 import { formatDate, minutes, useApi, useMe } from "../state.js";
+import { Avatar, Bar, PageHead, planLabel } from "../ui.js";
 
 export function Account() {
   const { t } = useTranslation();
@@ -59,92 +61,140 @@ export function Account() {
   if (deleted) return <p className="card">{t("account.deleteRequested")}</p>;
 
   return (
-    <div className="stack">
-      <h1>{t("account.title")}</h1>
+    <>
+      <PageHead title={t("account.title")} />
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <section className="card">
-        <p>{t("account.plan", { plan: me.plan.code })}</p>
-        <p className="muted">
-          {t("account.minutes", {
-            used: minutes(me.minutes.used_seconds),
-            total: minutes(me.minutes.allowance_seconds),
-            date: formatDate(me.minutes.period_end),
-          })}
-        </p>
-      </section>
-      <section className="card">
-        <h2>{t("account.profile")}</h2>
-        <form onSubmit={saveProfile}>
-          <label>
-            {t("onboarding.name")}
-            <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label>
-            {t("onboarding.dailyMinutes")}
-            <select value={daily} onChange={(e) => setDaily(e.target.value)}>
-              {DAILY_MINUTES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit">{t("account.save")}</button>
-          {savedProfile && <span className="muted"> {t("account.saved")}</span>}
-        </form>
-      </section>
-      <section className="card">
-        <h2>{t("account.privacy")}</h2>
-        {ACCOUNT_CONSENTS.map(([kind, label]) => (
-          <label key={kind} className="check">
-            <input
-              type="checkbox"
-              checked={me.consents[kind]}
-              onChange={(e) => toggle(kind, e.target.checked)}
-            />
-            {t(label)}
-          </label>
-        ))}
-        <div className="row">
-          {exportUrl ? (
-            <a className="button" href={exportUrl} download="my-data.json">
-              {t("account.download")}
-            </a>
-          ) : exportId ? (
-            <span className="muted">{t("account.exportPreparing")}</span>
-          ) : (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => void guard(async () => setExportId((await api.requestExport()).job_id))}
-            >
-              {t("account.export")}
-            </button>
-          )}
+      <section className="card profile-card">
+        <Avatar name={me.display_name ?? me.email} large />
+        <div className="grow">
+          <h2>{me.display_name ?? t("home.helloNoName")}</h2>
+          {me.email && <p className="muted">{me.email}</p>}
         </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void guard(async () => {
-              await api.deleteAccount();
-              setDeleted(true);
-              await auth.signOut();
-            });
-          }}
-        >
-          <label>
-            {t("account.deleteConfirm")}
-            <input value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          </label>
-          <button type="submit" className="danger" disabled={confirm !== "DELETE"}>
-            {t("account.delete")}
-          </button>
-        </form>
+        <span className="pill brand">{t("account.planName", { plan: planLabel(me.plan.code) })}</span>
       </section>
-    </div>
+      <div className="grid-2">
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <p className="eyebrow">{t("account.plan", { plan: me.plan.code })}</p>
+              <h2>{t("account.minutesTitle")}</h2>
+            </div>
+            <span className="tile">
+              <Icon name="clock" size={20} />
+            </span>
+          </div>
+          <div className="big-num">
+            {minutes(me.minutes.remaining_seconds)}
+            <span className="unit"> / {minutes(me.minutes.allowance_seconds)} min</span>
+          </div>
+          <Bar value={me.minutes.used_seconds} max={me.minutes.allowance_seconds} />
+          <p className="muted small">
+            {t("account.minutes", {
+              used: minutes(me.minutes.used_seconds),
+              total: minutes(me.minutes.allowance_seconds),
+              date: formatDate(me.minutes.period_end),
+            })}
+          </p>
+        </section>
+        <section className="card">
+          <h2>{t("account.profile")}</h2>
+          <form onSubmit={saveProfile}>
+            <label>
+              {t("onboarding.name")}
+              <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label>
+              {t("onboarding.dailyMinutes")}
+              <select value={daily} onChange={(e) => setDaily(e.target.value)}>
+                {DAILY_MINUTES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="row">
+              <button type="submit">{t("account.save")}</button>
+              {savedProfile && (
+                <span className="saved">
+                  <Icon name="check" size={16} /> {t("account.saved")}
+                </span>
+              )}
+            </div>
+          </form>
+        </section>
+      </div>
+      <section className="card">
+        <div className="card-head">
+          <h2>{t("account.privacy")}</h2>
+          <span className="tile success">
+            <Icon name="shield" size={20} />
+          </span>
+        </div>
+        <div>
+          {ACCOUNT_CONSENTS.map(([kind, label]) => (
+            <label key={kind} className="switch">
+              {t(label)}
+              <input
+                type="checkbox"
+                checked={me.consents[kind]}
+                onChange={(e) => toggle(kind, e.target.checked)}
+              />
+            </label>
+          ))}
+        </div>
+      </section>
+      <div className="grid-2">
+        <section className="card">
+          <h2>{t("account.data")}</h2>
+          <p className="muted">{t("account.dataText")}</p>
+          <div className="row">
+            {exportUrl ? (
+              <a className="button" href={exportUrl} download="my-data.json">
+                <Icon name="download" size={18} />
+                {t("account.download")}
+              </a>
+            ) : exportId ? (
+              <span className="muted">{t("account.exportPreparing")}</span>
+            ) : (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => void guard(async () => setExportId((await api.requestExport()).job_id))}
+              >
+                <Icon name="download" size={18} />
+                {t("account.export")}
+              </button>
+            )}
+          </div>
+        </section>
+        <section className="card danger-zone">
+          <h2>{t("account.danger")}</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void guard(async () => {
+                await api.deleteAccount();
+                setDeleted(true);
+                await auth.signOut();
+              });
+            }}
+          >
+            <label>
+              {t("account.deleteConfirm")}
+              <input value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            </label>
+            <button type="submit" className="danger" disabled={confirm !== "DELETE"}>
+              <Icon name="trash" size={18} />
+              {t("account.delete")}
+            </button>
+          </form>
+        </section>
+      </div>
+    </>
   );
 }

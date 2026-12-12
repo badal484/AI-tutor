@@ -9,7 +9,10 @@ import {
   type Report as ReportBody,
   type ReportAnswer,
 } from "@ai-tutor/core";
+import { Icon } from "../icons.js";
 import { ErrorNote, formatBand, Loading, Show, useApi, useAsync } from "../state.js";
+import { CriteriaBars, MODE_ICON, PageHead } from "../ui.js";
+import { BandRing, overallText } from "./Home.js";
 
 export function Report() {
   const { t } = useTranslation();
@@ -28,10 +31,19 @@ export function Report() {
   if (!r.data) return <Loading />;
   if (r.data.pending || !r.data.report)
     return (
-      <section className="card">
-        <h1>{t("report.title")}</h1>
-        <p>{t("report.pending")}</p>
-      </section>
+      <>
+        <PageHead title={t("report.title")} />
+        <section className="card pending-card">
+          <div className="wave" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <p>{t("report.pending")}</p>
+        </section>
+      </>
     );
   return <ReportView sessionId={id!} report={r.data.report} />;
 }
@@ -44,65 +56,68 @@ function ReportView({ sessionId, report }: { sessionId: string; report: ReportBo
     [report.mode],
   );
   const o = report.overall;
+  const criteria = Object.fromEntries(CRITERIA.map((c) => [c, report.criteria[c]?.band]));
   return (
-    <div className="stack">
-      <h1>
-        {t("report.title")} · {t(`modes.${report.mode}`)}
-      </h1>
+    <>
+      <PageHead title={t("report.title")}>
+        <span className="pill brand">
+          <Icon name={MODE_ICON[report.mode]} size={14} />
+          {t(`modes.${report.mode}`)}
+        </span>
+      </PageHead>
       {report.mode === "placement" && (
         <Show a={placement}>
           {(p) =>
             p.placement?.cefr ? (
-              <p className="lead">{t("report.placementResult", { cefr: p.placement.cefr })}</p>
+              <p className="notice">
+                <Icon name="compass" size={18} />
+                <span>{t("report.placementResult", { cefr: p.placement.cefr })}</span>
+              </p>
             ) : null
           }
         </Show>
       )}
-      <section className="card">
-        <h2>{t("report.overall")}</h2>
-        {o.band !== null ? (
-          <p className="band">{formatBand(o.band)}</p>
-        ) : o.range ? (
-          <p className="band">
-            {t("report.range", { low: formatBand(o.range[0]), high: formatBand(o.range[1]) })}
-          </p>
-        ) : (
-          <p className="band">–</p>
-        )}
-        {o.band === null && (o.why_range_only?.length ?? 0) > 0 && (
-          <details>
-            <summary>{t("report.whyRange")}</summary>
-            <ul>
-              {o.why_range_only!.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-        <dl className="criteria">
-          {CRITERIA.filter((c) => report.criteria[c]).map((c) => (
-            <div key={c}>
-              <dt>{t(`report.criteria.${c}`)}</dt>
-              <dd>{formatBand(report.criteria[c]!.band)}</dd>
-            </div>
-          ))}
-        </dl>
-        {report.unscored_answers > 0 && (
-          <p className="muted">{t("report.unscored", { count: report.unscored_answers })}</p>
-        )}
-        {report.failed_answers > 0 && (
-          <p className="muted">{t("report.failed", { count: report.failed_answers })}</p>
-        )}
+      <section className="card score-card">
+        <BandRing overall={o} size={168} />
+        <div className="stack">
+          <div>
+            <p className="eyebrow">{t("report.overall")}</p>
+            <h2 className="score-title">
+              {o.band !== null
+                ? formatBand(o.band)
+                : o.range
+                  ? t("report.range", { low: formatBand(o.range[0]), high: formatBand(o.range[1]) })
+                  : overallText(o, t)}
+            </h2>
+          </div>
+          {o.band === null && (o.why_range_only?.length ?? 0) > 0 && (
+            <details className="why">
+              <summary>{t("report.whyRange")}</summary>
+              <ul>
+                {o.why_range_only!.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <CriteriaBars bands={criteria} />
+          {report.unscored_answers > 0 && (
+            <p className="muted small">{t("report.unscored", { count: report.unscored_answers })}</p>
+          )}
+          {report.failed_answers > 0 && (
+            <p className="muted small">{t("report.failed", { count: report.failed_answers })}</p>
+          )}
+        </div>
       </section>
       <h2>{t("report.answers")}</h2>
-      {report.answers.map((a) => (
-        <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} />
+      {report.answers.map((a, n) => (
+        <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} n={n + 1} />
       ))}
-    </div>
+    </>
   );
 }
 
-function AnswerCard({ sessionId, a }: { sessionId: string; a: ReportAnswer }) {
+function AnswerCard({ sessionId, a, n }: { sessionId: string; a: ReportAnswer; n: number }) {
   const { t } = useTranslation();
   const api = useApi();
   const [audio, setAudio] = useState<string | null>(null);
@@ -139,51 +154,80 @@ function AnswerCard({ sessionId, a }: { sessionId: string; a: ReportAnswer }) {
   };
 
   return (
-    <section className="card">
+    <section className="card answer">
+      <div className="card-head">
+        <div className="row">
+          <span className="pill">{t("report.answerN", { n })}</span>
+          {a.part && <span className="pill brand">{t("report.part", { part: a.part })}</span>}
+        </div>
+        {audio ? null : (
+          <button type="button" className="chip" onClick={() => void play()}>
+            <Icon name="play" size={14} />
+            {t("report.play")}
+          </button>
+        )}
+      </div>
       {a.question && (
-        <p className="muted">
-          {t("report.question")}: {a.question}
+        <p className="q">
+          <span className="sr-only">{t("report.question")}: </span>
+          {a.question}
         </p>
       )}
-      <p>{a.transcript}</p>
+      <p className="transcript">{a.transcript}</p>
+      {audio && <audio controls src={audio} />}
+      {audioError && <p className="muted small">{audioError}</p>}
       {a.bands && (
-        <p className="bands">
+        <div className="band-chips">
           {CRITERIA.filter((c) => a.bands![c] !== undefined && a.bands![c] !== null).map((c) => (
             <span key={c}>
-              {t(`report.criteria.${c}`)} {formatBand(a.bands![c])}
+              <i className={`dot ${c}`} />
+              {t(`report.criteria.${c}`)} <b>{formatBand(a.bands![c])}</b>
             </span>
           ))}
-        </p>
+        </div>
       )}
-      {audio ? (
-        <audio controls src={audio} />
-      ) : (
-        <button type="button" className="secondary" onClick={() => void play()}>
-          {t("report.play")}
-        </button>
-      )}
-      {audioError && <p className="muted">{audioError}</p>}
       <h3>{t("report.corrections")}</h3>
       {errors.length === 0 ? (
         <p className="muted">{t("report.noCorrections")}</p>
       ) : (
-        <ul className="corrections">
+        <ul className="fix-list">
           {errors.map(({ c, i }) => (
-            <li key={i}>
-              <s>{c.quote}</s> · <span>{t("report.better", { fix: c.fix })}</span>
-              <span className="muted"> ({c.category})</span>
-              {feedback[i] === undefined ? (
-                <span className="row">
-                  <button type="button" className="link" onClick={() => void rate(i, true)}>
-                    {t("report.helpful")}
-                  </button>
-                  <button type="button" className="link" onClick={() => void rate(i, false)}>
-                    {t("report.notHelpful")}
-                  </button>
-                </span>
-              ) : (
-                <span className="muted"> {t("report.thanks")}</span>
-              )}
+            <li key={i} className="fix">
+              <div className="fix-said">
+                <small>{t("report.youSaid")}</small>
+                <s>{c.quote}</s>
+              </div>
+              <div className="fix-better">
+                <small>{t("report.tryThis")}</small>
+                <span>{t("report.better", { fix: c.fix })}</span>
+              </div>
+              <span className="why">{c.category}</span>
+              <div className="votes">
+                {feedback[i] === undefined ? (
+                  <>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t("report.helpful")}
+                      title={t("report.helpful")}
+                      onClick={() => void rate(i, true)}
+                    >
+                      <Icon name="thumbUp" size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t("report.notHelpful")}
+                      title={t("report.notHelpful")}
+                      onClick={() => void rate(i, false)}
+                    >
+                      <Icon name="thumbDown" size={18} />
+                    </button>
+                  </>
+                ) : (
+                  <span className="muted small">{t("report.thanks")}</span>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -191,7 +235,7 @@ function AnswerCard({ sessionId, a }: { sessionId: string; a: ReportAnswer }) {
       {sent ? (
         <p className="muted">{t("report.disputeSent")}</p>
       ) : disputing ? (
-        <form onSubmit={(e) => void dispute(e)}>
+        <form className="dispute" onSubmit={(e) => void dispute(e)}>
           <label>
             {t("report.disputeReason")}
             <select value={reason} onChange={(e) => setReason(e.target.value as DisputeReason)}>
@@ -210,7 +254,8 @@ function AnswerCard({ sessionId, a }: { sessionId: string; a: ReportAnswer }) {
         </form>
       ) : (
         a.status === "done" && (
-          <button type="button" className="link" onClick={() => setDisputing(true)}>
+          <button type="button" className="link quiet" onClick={() => setDisputing(true)}>
+            <Icon name="flag" size={16} />
             {t("report.dispute")}
           </button>
         )

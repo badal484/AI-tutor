@@ -1,0 +1,197 @@
+/* The scoring pilot's record and grade pages (/pilot), unchanged in look. */
+.pilot {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  color: #1d2330;
+  background: #f6f7f9;
+  line-height: 1.45;
+}
+
+main.pilot {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+.pilot header h1 {
+  font-size: 1.4rem;
+  margin: 0 0 12px;
+}
+
+.pilot nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.pilot nav a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: inherit;
+  background: #e7eaf0;
+}
+
+.pilot nav a[aria-current="page"] {
+  background: #1d4ed8;
+  color: white;
+}
+
+.pilot section {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+.pilot h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+
+.pilot fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.pilot label {
+  display: grid;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.pilot label small {
+  font-weight: 400;
+  color: #5b6475;
+}
+
+.pilot input,
+.pilot select,
+.pilot textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #c9ceda;
+  border-radius: 8px;
+  background: white;
+}
+
+.pilot .check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 400;
+}
+
+.pilot .check input {
+  margin-top: 4px;
+}
+
+.pilot .consent {
+  background: #f6f7f9;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.pilot .consent h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.pilot .row {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.pilot .grow {
+  flex: 1;
+}
+
+.pilot button {
+  font: inherit;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 0;
+  background: #1d4ed8;
+  color: white;
+  cursor: pointer;
+  margin-top: 16px;
+}
+
+.pilot button.secondary {
+  background: #e7eaf0;
+  color: #1d2330;
+}
+
+.pilot button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pilot .file {
+  margin-top: 16px;
+}
+
+.pilot .error {
+  color: #b42318;
+  background: #fef3f2;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.pilot .hint {
+  color: #5b6475;
+  font-size: 0.95rem;
+}
+
+.pilot .stage {
+  text-align: center;
+}
+
+.pilot .cue {
+  text-align: left;
+  border: 2px solid #1d2330;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.pilot .clock {
+  font-size: 3rem;
+  font-variant-numeric: tabular-nums;
+  margin: 16px 0 4px;
+}
+
+.pilot .clock.recording {
+  color: #b42318;
+}
+
+.pilot .review audio,
+.pilot .grade audio {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.pilot .grade .question {
+  font-size: 1.05rem;
+  white-space: pre-line;
+}
+
+.pilot .grade .meta {
+  color: #5b6475;
+  margin: 0;
+}
+
+.pilot .bands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}

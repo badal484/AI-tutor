@@ -16,7 +16,18 @@ import { Progress } from "./pages/Progress.js";
 import { Report } from "./pages/Report.js";
 import { SignIn } from "./pages/SignIn.js";
 import { Welcome } from "./pages/Welcome.js";
-import { ErrorNote, Loading, MeContext, ServicesContext, useApi, useMe, type Services } from "./state.js";
+import { Icon, Logo } from "./icons.js";
+import {
+  ErrorNote,
+  Loading,
+  MeContext,
+  minutes,
+  ServicesContext,
+  useApi,
+  useMe,
+  type Services,
+} from "./state.js";
+import { Avatar, Bar, planLabel } from "./ui.js";
 import type { Me } from "@ai-tutor/core";
 
 /** The learner web app. `auth` and `services` are injectable so tests run without Supabase or LiveKit. */
@@ -104,34 +115,73 @@ function MeGate() {
 }
 
 const NAV = [
-  ["/", "nav.home"],
-  ["/practice", "nav.practice"],
-  ["/sessions", "nav.history"],
-  ["/progress", "nav.progress"],
-  ["/memory", "nav.memory"],
-  ["/account", "nav.account"],
+  ["/", "nav.home", "home"],
+  ["/practice", "nav.practice", "mic"],
+  ["/sessions", "nav.history", "clock"],
+  ["/progress", "nav.progress", "trend"],
+  ["/memory", "nav.memory", "brain"],
+  ["/account", "nav.account", "user"],
 ] as const;
 
+/**
+ * The signed-in frame. One navigation list serves every width: a sidebar on wide screens, a floating
+ * tab bar on phones (styles.css), so each page has exactly one link of each name.
+ */
 function Shell() {
   const { t } = useTranslation();
   const auth = useAuth();
-  useMe();
+  const { me } = useMe();
+  const signOut = () => void auth.signOut();
   return (
-    <>
+    <div className="app">
       <header className="topbar">
-        <strong>{t("app.name")}</strong>
-        <nav>
-          {NAV.map(([to, key]) => (
+        <NavLink to="/" className="brand" aria-label={t("app.name")}>
+          <Logo size={30} />
+          <span>{t("app.name")}</span>
+        </NavLink>
+        <button type="button" className="icon-btn" aria-label={t("nav.signOut")} onClick={signOut}>
+          <Icon name="logout" />
+        </button>
+      </header>
+      <aside className="sidebar">
+        <div className="brand" aria-hidden="true">
+          <Logo size={34} />
+          <span>{t("app.name")}</span>
+        </div>
+        <nav className="sidenav">
+          {NAV.map(([to, key, icon]) => (
             <NavLink key={to} to={to} end={to === "/"}>
-              {t(key)}
+              <Icon name={icon} />
+              <span>{t(key)}</span>
             </NavLink>
           ))}
-          <button type="button" className="link" onClick={() => void auth.signOut()}>
-            {t("nav.signOut")}
-          </button>
         </nav>
-      </header>
-      <Outlet />
-    </>
+        <div className="side-foot">
+          <div className="plan-chip">
+            <div className="spread">
+              <strong>{t("account.planName", { plan: planLabel(me.plan.code) })}</strong>
+              <span>{minutes(me.minutes.remaining_seconds)} min</span>
+            </div>
+            <Bar value={me.minutes.remaining_seconds} max={me.minutes.allowance_seconds} />
+            <span>{t("home.minutesLabel")}</span>
+          </div>
+          <div className="user-row">
+            <Avatar name={me.display_name ?? me.email} />
+            <span className="grow">
+              <strong>{me.display_name ?? t("home.helloNoName")}</strong>
+              {me.email && <small>{me.email}</small>}
+            </span>
+            <button type="button" className="icon-btn" aria-label={t("nav.signOut")} onClick={signOut}>
+              <Icon name="logout" />
+            </button>
+          </div>
+        </div>
+      </aside>
+      <div className="content">
+        <div className="page">
+          <Outlet />
+        </div>
+      </div>
+    </div>
   );
 }

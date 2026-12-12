@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { AGE_BLOCK_MS as BLOCK_MS, ApiFailure } from "@ai-tutor/core";
+import { Icon, Logo } from "../icons.js";
 import { useApi, useMe } from "../state.js";
 
 /** A short-lived flag on this device only; nothing about a blocked sign-up is kept on the server. */
@@ -24,10 +25,13 @@ export function Welcome() {
 
   if (blocked)
     return (
-      <section className="card narrow">
-        <p>{t("welcome.underAge")}</p>
-        <p className="muted">{t("welcome.blocked")}</p>
-      </section>
+      <div className="first-run">
+        <section className="card">
+          <Logo size={44} />
+          <p>{t("welcome.underAge")}</p>
+          <p className="muted">{t("welcome.blocked")}</p>
+        </section>
+      </div>
     );
 
   const submit = async (e: FormEvent) => {
@@ -58,43 +62,53 @@ export function Welcome() {
   };
 
   return (
-    <section className="card narrow">
-      <h1>{t("welcome.title")}</h1>
-      <p className="notice">{t("welcome.aiNotice")}</p>
-      <form onSubmit={(e) => void submit(e)}>
-        {!me.adult_confirmed && (
-          <label>
-            {t("welcome.birthYear")}
-            <input
-              inputMode="numeric"
-              required
-              pattern="[0-9]{4}"
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
-            />
-          </label>
-        )}
-        <label className="check">
-          <input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-          {t("welcome.terms")}
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={audio} onChange={(e) => setAudio(e.target.checked)} />
-          {t("welcome.audio")}
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={improve} onChange={(e) => setImprove(e.target.checked)} />
-          {t("welcome.improve")}
-        </label>
-        <button type="submit" disabled={busy || !terms}>
-          {t("welcome.continue")}
-        </button>
-      </form>
-      {error && (
-        <p className="error" role="alert">
-          {error}
+    <div className="first-run">
+      <section className="card">
+        <div className="steps" aria-hidden="true">
+          <span className="on" />
+          <span />
+        </div>
+        <Logo size={44} />
+        <h1>{t("welcome.title")}</h1>
+        <p className="notice">
+          <Icon name="sparkle" size={18} />
+          <span>{t("welcome.aiNotice")}</span>
         </p>
-      )}
-    </section>
+        <form onSubmit={(e) => void submit(e)}>
+          {!me.adult_confirmed && (
+            <label>
+              {t("welcome.birthYear")}
+              <input
+                inputMode="numeric"
+                required
+                pattern="[0-9]{4}"
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+              />
+            </label>
+          )}
+          <label className="check">
+            <input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+            {t("welcome.terms")}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={audio} onChange={(e) => setAudio(e.target.checked)} />
+            {t("welcome.audio")}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={improve} onChange={(e) => setImprove(e.target.checked)} />
+            {t("welcome.improve")}
+          </label>
+          <button type="submit" className="lg" disabled={busy || !terms}>
+            {t("welcome.continue")}
+          </button>
+        </form>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }
