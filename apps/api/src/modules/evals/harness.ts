@@ -49,7 +49,14 @@ export interface EvalReport {
   generatedAt: string;
   split: Split;
   engineVersion: string | null;
-  items: { total: number; scored: number; graded: number; doublyGraded: number; failed: number; uncalibrated: number };
+  items: {
+    total: number;
+    scored: number;
+    graded: number;
+    doublyGraded: number;
+    failed: number;
+    uncalibrated: number;
+  };
   criteria: Record<Criterion, CriterionReport>;
   overall: PairMetrics;
   werByAccentGroup: { group: string; n: number; meanWer: number | null }[];
@@ -122,10 +129,15 @@ export function evaluate(
       scored += 1;
       if (ai.flags.includes("uncalibrated")) uncalibrated += 1;
     }
-    const ls = (labelsByItem.get(item.id) ?? []).filter((l) => l.blind).sort((a, b) => a.graderId.localeCompare(b.graderId));
+    const ls = (labelsByItem.get(item.id) ?? [])
+      .filter((l) => l.blind)
+      .sort((a, b) => a.graderId.localeCompare(b.graderId));
     if (!ai || ai.status !== "done" || ls.length === 0) continue;
     if (!CRITERIA.every((c) => ai.criteria[c])) continue;
-    const humanAvg = Object.fromEntries(CRITERIA.map((c) => [c, mean(ls.map((l) => l.bands[c]))])) as Record<Criterion, number>;
+    const humanAvg = Object.fromEntries(CRITERIA.map((c) => [c, mean(ls.map((l) => l.bands[c]))])) as Record<
+      Criterion,
+      number
+    >;
     rows.push({ item, ai, humanAvg, pair: ls.length >= 2 ? [ls[0]!.bands, ls[1]!.bands] : null });
   }
 
@@ -190,7 +202,10 @@ export function evaluate(
     checks.push({
       name: `${c}: no worse than the two humans are with each other`,
       passed: wh !== null && ceil !== null && wh >= ceil,
-      detail: ceil === null ? "no doubly graded answers yet" : `AI ${wh} vs humans ${ceil} over ${m.humanCeiling.n} pairs`,
+      detail:
+        ceil === null
+          ? "no doubly graded answers yet"
+          : `AI ${wh} vs humans ${ceil} over ${m.humanCeiling.n} pairs`,
     });
     for (const g of m.byAccentGroup.filter((g) => g.countsForGate)) {
       const gap = g.mae! - m.ai.mae!;

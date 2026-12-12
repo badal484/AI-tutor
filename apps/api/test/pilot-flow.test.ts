@@ -58,7 +58,12 @@ describe("the whole pilot loop: record, grade, score, calibrate, evaluate", () =
         rubricLlm: new FakeLlm("gemini", "flash", [rubricOut({ fc: raw, lr: raw, gra: raw })]),
       });
     let current = deps();
-    const svc = new PilotService({ store, storage: new LocalStorage(`${dir}/audio`), ffmpegPath: "ffmpeg", pipeline: async () => current });
+    const svc = new PilotService({
+      store,
+      storage: new LocalStorage(`${dir}/audio`),
+      ffmpegPath: "ffmpeg",
+      pipeline: async () => current,
+    });
 
     // 60 answers; the AI says one band higher than the trainers.
     for (let i = 0; i < 60; i++) {
@@ -84,13 +89,27 @@ describe("the whole pilot loop: record, grade, score, calibrate, evaluate", () =
 
     const models = fitAll(rows, new Date("2026-12-12T00:00:00Z"));
     // Rescoring with the new models reuses every provider result and removes the bias.
-    const calibrated = fakeDeps({ steps, calibration: models, rubricLlm: new FakeLlm("gemini", "flash", [new Error("must not be called")]) });
-    const svc2 = new PilotService({ store, storage: new LocalStorage(`${dir}/audio`), ffmpegPath: "ffmpeg", pipeline: async () => calibrated });
+    const calibrated = fakeDeps({
+      steps,
+      calibration: models,
+      rubricLlm: new FakeLlm("gemini", "flash", [new Error("must not be called")]),
+    });
+    const svc2 = new PilotService({
+      store,
+      storage: new LocalStorage(`${dir}/audio`),
+      ffmpegPath: "ffmpeg",
+      pipeline: async () => calibrated,
+    });
     for (const it of items) await svc2.scoreItem(it.id);
     expect(calibrated.stt.calls + calibrated.pron.calls + calibrated.rubricLlm.calls).toBe(0);
-    const after = evaluate(items, await store.allLabels(), await store.scoresFor(engineVersions(calibrated).engineVersion), {
-      split: "locked",
-    });
+    const after = evaluate(
+      items,
+      await store.allLabels(),
+      await store.scoresFor(engineVersions(calibrated).engineVersion),
+      {
+        split: "locked",
+      },
+    );
     expect(after.criteria.fc.ai.withinHalf).toBe(1);
     expect(after.criteria.pron.ai.withinHalf).toBe(1);
     expect(after.items.uncalibrated).toBe(0);
@@ -123,25 +142,28 @@ describe("the whole pilot loop: record, grade, score, calibrate, evaluate", () =
     expect(await store.get(it.id, engineVersions(current).stepKeys.transcribe)).toBeNull();
   });
 
-  it.skipIf(!hasFfmpeg)("archives m4a where the storage provider doesn't take WAV, and scores from it", async () => {
-    const store = new PilotStore(dir);
-    const local = new LocalStorage(`${dir}/audio`);
-    const puts: string[] = [];
-    const storage: StorageProvider = {
-      id: "imagekit",
-      archiveFormat: "m4a",
-      put: (k, b, t) => (puts.push(`${k} ${t}`), local.put(k, b, t)),
-      get: (o) => local.get(o),
-      signedUrl: async (o) => `https://ik.example/${o.key}?ik-s=x`,
-      delete: (o) => local.delete(o),
-    };
-    const current = fakeDeps({ steps: store });
-    const svc = new PilotService({ store, storage, ffmpegPath: "ffmpeg", pipeline: async () => current });
-    const it = await svc.createItem(meta("WA-m"), toneWav(6), "audio/webm");
-    expect(puts[0]).toMatch(/\.m4a audio\/mp4$/);
-    expect(await svc.playback(it)).toEqual({ url: `https://ik.example/${it.audio.key}?ik-s=x` });
-    expect((await svc.scoreItem(it.id)).status).toBe("done");
-  });
+  it.skipIf(!hasFfmpeg)(
+    "archives m4a where the storage provider doesn't take WAV, and scores from it",
+    async () => {
+      const store = new PilotStore(dir);
+      const local = new LocalStorage(`${dir}/audio`);
+      const puts: string[] = [];
+      const storage: StorageProvider = {
+        id: "imagekit",
+        archiveFormat: "m4a",
+        put: (k, b, t) => (puts.push(`${k} ${t}`), local.put(k, b, t)),
+        get: (o) => local.get(o),
+        signedUrl: async (o) => `https://ik.example/${o.key}?ik-s=x`,
+        delete: (o) => local.delete(o),
+      };
+      const current = fakeDeps({ steps: store });
+      const svc = new PilotService({ store, storage, ffmpegPath: "ffmpeg", pipeline: async () => current });
+      const it = await svc.createItem(meta("WA-m"), toneWav(6), "audio/webm");
+      expect(puts[0]).toMatch(/\.m4a audio\/mp4$/);
+      expect(await svc.playback(it)).toEqual({ url: `https://ik.example/${it.audio.key}?ik-s=x` });
+      expect((await svc.scoreItem(it.id)).status).toBe("done");
+    },
+  );
 });
 
 describe("CSV reader", () => {

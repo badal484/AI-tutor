@@ -16,7 +16,10 @@ describe("audio normalisation", () => {
 
   it.skipIf(!hasFfmpeg)("converts other formats to 16 kHz mono 16-bit WAV", async () => {
     const n = 44100 * 2;
-    const stereoish = encodeWav(Array.from({ length: n }, (_, i) => 0.2 * Math.sin(i / 10)), 44100);
+    const stereoish = encodeWav(
+      Array.from({ length: n }, (_, i) => 0.2 * Math.sin(i / 10)),
+      44100,
+    );
     const out = await normalizeAudio(stereoish, "ffmpeg");
     expect(out.converted).toBe(true);
     expect(parseWav(out.wav)).toMatchObject({ sampleRate: 16000, channels: 1, bitsPerSample: 16 });

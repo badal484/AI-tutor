@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isHalfBand } from "../../lib/bands.js";
-import { CRITERIA, type Criterion } from "../assessment/types.js";
+import type { Criterion } from "../assessment/types.js";
 
 /** Accent groups from the Global-readiness review; every eval item carries one. */
 export const ACCENT_GROUPS = [

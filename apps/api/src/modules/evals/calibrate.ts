@@ -1,5 +1,9 @@
 import { shortHash, unitHash } from "../../lib/hash.js";
-import { fitCalibrationModel, type CalibrationModel, type TrainingRow } from "../assessment/calibration/model.js";
+import {
+  fitCalibrationModel,
+  type CalibrationModel,
+  type TrainingRow,
+} from "../assessment/calibration/model.js";
 import { CRITERIA, type Criterion, type PronResult, type RubricResult } from "../assessment/types.js";
 import type { PilotStore } from "../pilot/store.js";
 import { isLocked } from "./harness.js";
@@ -35,11 +39,17 @@ export async function collectCalibrationRows(
 export const isCalibrationSpeaker = (speaker: string): boolean => unitHash(`calib:${speaker}`) < 0.25;
 
 export function fitAll(rows: CalibrationRows, now = new Date()): Record<Criterion, CalibrationModel> {
-  const trainSetVersion = `train-${shortHash(rows.fc.map((r) => r.itemId).sort().join(","))}`;
+  const trainSetVersion = `train-${shortHash(
+    rows.fc
+      .map((r) => r.itemId)
+      .sort()
+      .join(","),
+  )}`;
   const out = {} as Record<Criterion, CalibrationModel>;
   for (const crit of CRITERIA) {
     const all = rows[crit];
-    if (all.length < 10) throw new Error(`${crit}: only ${all.length} graded, scored answers in the train split (need 10)`);
+    if (all.length < 10)
+      throw new Error(`${crit}: only ${all.length} graded, scored answers in the train split (need 10)`);
     out[crit] = fitCalibrationModel(
       crit,
       all.filter((r) => !isCalibrationSpeaker(r.speaker)),

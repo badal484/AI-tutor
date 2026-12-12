@@ -42,7 +42,10 @@ export function createApp(c: Container): express.Express {
     if (origin && allowed.includes(origin)) {
       res.setHeader("access-control-allow-origin", origin);
       res.setHeader("vary", "Origin");
-      res.setHeader("access-control-allow-headers", "authorization, content-type, idempotency-key, x-grader-token, x-recorder-token");
+      res.setHeader(
+        "access-control-allow-headers",
+        "authorization, content-type, idempotency-key, x-grader-token, x-recorder-token",
+      );
       res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
     }
     if (req.method === "OPTIONS") {
@@ -59,7 +62,11 @@ export function createApp(c: Container): express.Express {
 
   /** What the recording page needs: consent version, accent groups and the question bank. */
   app.get("/v1/pilot/config", (_req, res) => {
-    res.json({ consentVersion: PILOT_CONSENT_VERSION, accentGroups: ACCENT_GROUPS, questions: PILOT_QUESTIONS });
+    res.json({
+      consentVersion: PILOT_CONSENT_VERSION,
+      accentGroups: ACCENT_GROUPS,
+      questions: PILOT_QUESTIONS,
+    });
   });
 
   app.post(
@@ -93,7 +100,10 @@ export function createApp(c: Container): express.Express {
     "/v1/pilot/queue",
     auth("grader"),
     route(async (req, res) => {
-      res.json({ graderId: req.principal!.graderId, items: await c.pilot.gradingQueue(req.principal!.graderId!) });
+      res.json({
+        graderId: req.principal!.graderId,
+        items: await c.pilot.gradingQueue(req.principal!.graderId!),
+      });
     }),
   );
 
@@ -105,8 +115,12 @@ export function createApp(c: Container): express.Express {
       if (!item) throw new ApiError(404, "not_found", "No such item");
       const out = await c.pilot.playback(item);
       res.setHeader("cache-control", "no-store");
-      if ("url" in out) res.redirect(302, out.url);
-      else res.type(out.contentType).send(out.bytes);
+      // Pages ask for JSON so the signed URL goes straight into an <audio> element; the access code
+      // header is then never sent on to the storage provider by a followed redirect.
+      if ("url" in out) {
+        if (req.accepts(["audio/*", "application/json"]) === "application/json") res.json({ url: out.url });
+        else res.redirect(302, out.url);
+      } else res.type(out.contentType).send(out.bytes);
     }),
   );
 
@@ -146,7 +160,11 @@ export function createApp(c: Container): express.Express {
     let e: ApiError;
     if (err instanceof ApiError) e = err;
     else if (err instanceof ZodError) {
-      e = new ApiError(422, "invalid_request", err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+      e = new ApiError(
+        422,
+        "invalid_request",
+        err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
+      );
     } else if (err instanceof multer.MulterError) {
       e = new ApiError(err.code === "LIMIT_FILE_SIZE" ? 413 : 400, "upload_rejected", err.message);
     } else if ((err as { type?: string }).type === "entity.parse.failed") {
@@ -156,7 +174,13 @@ export function createApp(c: Container): express.Express {
       e = new ApiError(500, "internal", "Something went wrong", true);
     }
     res.status(e.status).json({
-      error: { code: e.code, message: e.message, retryable: e.retryable, request_id: requestId, ...(e.details ?? {}) },
+      error: {
+        code: e.code,
+        message: e.message,
+        retryable: e.retryable,
+        request_id: requestId,
+        ...(e.details ?? {}),
+      },
     });
   });
 

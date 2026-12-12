@@ -6,8 +6,10 @@ import { statusIsRetryable, type Embedder, type JsonLlm, type JsonLlmRequest } f
 function mapHttpError(provider: string, err: unknown): Error {
   const status = (err as { status?: number }).status;
   const message = (err as Error).message ?? String(err);
-  if (status === 401 || status === 403) return new ConfigError(`${provider} rejected the API key: ${message}`);
-  if (status === 400 || status === 404) return new NonRetryableError(`${provider} rejected the request: ${message}`);
+  if (status === 401 || status === 403)
+    return new ConfigError(`${provider} rejected the API key: ${message}`);
+  if (status === 400 || status === 404)
+    return new NonRetryableError(`${provider} rejected the request: ${message}`);
   return new ProviderError(`${provider} failed: ${message}`, provider, statusIsRetryable(status), status);
 }
 
@@ -106,7 +108,8 @@ export class GeminiEmbedder implements Embedder {
     try {
       const res = await this.client.models.embedContent({ model: this.model, contents: texts });
       const out = (res.embeddings ?? []).map((e) => e.values ?? []);
-      if (out.length !== texts.length) throw new ProviderError("gemini returned the wrong number of embeddings", "gemini", true);
+      if (out.length !== texts.length)
+        throw new ProviderError("gemini returned the wrong number of embeddings", "gemini", true);
       return out;
     } catch (err) {
       if (err instanceof ProviderError) throw err;

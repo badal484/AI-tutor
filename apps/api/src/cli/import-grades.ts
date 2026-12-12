@@ -9,7 +9,9 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { boot, fail, parseCsv } from "./common.js";
 
-const { values } = parseArgs({ options: { file: { type: "string" }, "dry-run": { type: "boolean", default: false } } });
+const { values } = parseArgs({
+  options: { file: { type: "string" }, "dry-run": { type: "boolean", default: false } },
+});
 if (!values.file) fail("pass --file grades.csv");
 const { c } = await boot();
 const rows = parseCsv(await readFile(values.file, "utf8"));
@@ -25,7 +27,13 @@ for (const [i, r] of rows.entries()) {
     errors.push(`line ${line}: grader_id may use letters, digits, ., - and _`);
     continue;
   }
-  const body = { fc: Number(r.fc), lr: Number(r.lr), gra: Number(r.gra), pron: Number(r.pron), ...(r.note ? { note: r.note } : {}) };
+  const body = {
+    fc: Number(r.fc),
+    lr: Number(r.lr),
+    gra: Number(r.gra),
+    pron: Number(r.pron),
+    ...(r.note ? { note: r.note } : {}),
+  };
   try {
     if (!values["dry-run"]) {
       const label = await c.pilot.saveLabel(r.item_id, r.grader_id, body);

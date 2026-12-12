@@ -26,7 +26,10 @@ describe("rubric prompt", () => {
     expect((await loadRubricPrompt()).version).toBe(p.version);
   });
   it("asks for every field in strict mode", () => {
-    expect(RUBRIC_JSON_SCHEMA).toMatchObject({ additionalProperties: false, required: ["fc", "lr", "gra", "errors", "intelligibility_notes"] });
+    expect(RUBRIC_JSON_SCHEMA).toMatchObject({
+      additionalProperties: false,
+      required: ["fc", "lr", "gra", "errors", "intelligibility_notes"],
+    });
   });
   it("puts the question, the transcript with fillers and the measured features in the user message", () => {
     const msg = buildUserMessage(transcript, features, ctx);
@@ -41,14 +44,29 @@ describe("rubric prompt", () => {
 describe("runRubric", () => {
   it("returns validated output from the primary model", async () => {
     const llm = new FakeLlm("gemini", "flash", [rubricOut({ fc: 6.5, lr: 7, gra: 6 })]);
-    const r = await runRubric({ primary: llm, prompt, retry: fast, sleep: noSleep }, transcript, features, ctx);
-    expect(r).toMatchObject({ provider: "gemini", model: "flash", promptVersion: "rubric/test#1", droppedQuotes: 0 });
+    const r = await runRubric(
+      { primary: llm, prompt, retry: fast, sleep: noSleep },
+      transcript,
+      features,
+      ctx,
+    );
+    expect(r).toMatchObject({
+      provider: "gemini",
+      model: "flash",
+      promptVersion: "rubric/test#1",
+      droppedQuotes: 0,
+    });
     expect(r.out.lr.band).toBe(7);
   });
 
   it("retries once on a schema miss, then succeeds", async () => {
     const llm = new FakeLlm("gemini", "flash", [{ fc: { band: 6 } }, rubricOut({ fc: 6, lr: 6, gra: 6 })]);
-    const r = await runRubric({ primary: llm, prompt, retry: fast, sleep: noSleep }, transcript, features, ctx);
+    const r = await runRubric(
+      { primary: llm, prompt, retry: fast, sleep: noSleep },
+      transcript,
+      features,
+      ctx,
+    );
     expect(llm.calls).toBe(2);
     expect(r.out.fc.band).toBe(6);
   });
@@ -56,15 +74,20 @@ describe("runRubric", () => {
   it("rejects bands that are not half-band steps", async () => {
     const bad = rubricOut({ fc: 6.3, lr: 6, gra: 6 });
     const llm = new FakeLlm("gemini", "flash", [bad]);
-    await expect(runRubric({ primary: llm, prompt, retry: fast, sleep: noSleep }, transcript, features, ctx)).rejects.toThrow(
-      /half-band/,
-    );
+    await expect(
+      runRubric({ primary: llm, prompt, retry: fast, sleep: noSleep }, transcript, features, ctx),
+    ).rejects.toThrow(/half-band/);
   });
 
   it("falls back to the second model after the primary fails twice", async () => {
     const primary = new FakeLlm("gemini", "flash", [new Error("503")]);
     const fallback = new FakeLlm("openai", "mini", [rubricOut({ fc: 5, lr: 5, gra: 5 })]);
-    const r = await runRubric({ primary, fallback, prompt, retry: fast, sleep: noSleep }, transcript, features, ctx);
+    const r = await runRubric(
+      { primary, fallback, prompt, retry: fast, sleep: noSleep },
+      transcript,
+      features,
+      ctx,
+    );
     expect(primary.calls).toBe(2);
     expect(r.provider).toBe("openai");
   });
@@ -72,9 +95,9 @@ describe("runRubric", () => {
   it("does not fall back over a missing key: that needs fixing, not hiding", async () => {
     const primary = new FakeLlm("gemini", "flash", [new ConfigError("GEMINI_API_KEY is not set")]);
     const fallback = new FakeLlm("openai", "mini", [rubricOut({ fc: 5, lr: 5, gra: 5 })]);
-    await expect(runRubric({ primary, fallback, prompt, retry: fast, sleep: noSleep }, transcript, features, ctx)).rejects.toThrow(
-      /GEMINI_API_KEY/,
-    );
+    await expect(
+      runRubric({ primary, fallback, prompt, retry: fast, sleep: noSleep }, transcript, features, ctx),
+    ).rejects.toThrow(/GEMINI_API_KEY/);
     expect(fallback.calls).toBe(0);
   });
 });
@@ -83,7 +106,13 @@ describe("quote verification", () => {
   it("keeps quotes found in the transcript and drops invented ones", () => {
     const out = rubricOut({ fc: 6, lr: 6, gra: 6 });
     out.fc.evidence_for.push("I have been teaching for twenty years");
-    out.errors.push({ quote: "she give me confidence", fix: "she gave me confidence", category: "tense", kind: "error", severity: "minor" });
+    out.errors.push({
+      quote: "she give me confidence",
+      fix: "she gave me confidence",
+      category: "tense",
+      kind: "error",
+      severity: "minor",
+    });
     const { out: kept, dropped } = keepVerifiedQuotes(out, transcript);
     expect(dropped).toBe(2);
     expect(kept.fc.evidence_for).toEqual(["she always encouraged us to read"]);

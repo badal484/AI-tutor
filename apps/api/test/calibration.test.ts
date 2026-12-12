@@ -36,7 +36,13 @@ describe("calibration models", () => {
     expect(provisionalBand("pron", 100)).toBe(9);
     expect(provisionalBand("pron", 75)).toBe(6.5);
     expect(provisionalBand("fc", 6.5)).toBe(6.5);
-    expect(applyCalibration("gra", 6, null)).toEqual({ band: 6, ciLow: 5, ciHigh: 7, calibrated: false, modelId: null });
+    expect(applyCalibration("gra", 6, null)).toEqual({
+      band: 6,
+      ciLow: 5,
+      ciHigh: 7,
+      calibrated: false,
+      modelId: null,
+    });
   });
 
   it("sizes intervals by the 80th percentile of calibration errors, at least half a band", () => {
@@ -51,7 +57,13 @@ describe("calibration models", () => {
       const human = 4 + (i % 9) * 0.5;
       return { itemId: `i${i}`, raw: human + 1, human };
     });
-    const m = fitCalibrationModel("lr", rows.slice(0, 30), rows.slice(30), "train-x", new Date("2026-12-12T00:00:00Z"));
+    const m = fitCalibrationModel(
+      "lr",
+      rows.slice(0, 30),
+      rows.slice(30),
+      "train-x",
+      new Date("2026-12-12T00:00:00Z"),
+    );
     expect(m.id).toMatch(/^cal_lr_[0-9a-f]{12}$/);
     expect(m.metrics).toMatchObject({ nTrain: 30, nCalibration: 10 });
     expect(m.metrics.maeCalibration).toBe(0);
@@ -61,7 +73,9 @@ describe("calibration models", () => {
   });
 
   it("refuses to fit on too few answers", () => {
-    expect(() => fitCalibrationModel("fc", [{ itemId: "a", raw: 6, human: 6 }], [], "t")).toThrow(/at least 10/);
+    expect(() => fitCalibrationModel("fc", [{ itemId: "a", raw: 6, human: 6 }], [], "t")).toThrow(
+      /at least 10/,
+    );
   });
 
   it("reads the live models named in live.json", async () => {

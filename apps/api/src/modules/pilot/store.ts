@@ -43,7 +43,7 @@ export class PilotStore implements StepStore {
 
   async listItems(): Promise<PilotItem[]> {
     const dir = join(this.root, "items");
-    let files: string[] = [];
+    let files: string[];
     try {
       files = (await readdir(dir)).filter((f) => f.endsWith(".json"));
     } catch {
@@ -58,7 +58,8 @@ export class PilotStore implements StepStore {
     this.safeId(id);
     await rm(join(this.root, "labels", id), { recursive: true, force: true });
     await rm(join(this.root, "steps", id), { recursive: true, force: true });
-    for (const dir of await this.scoreDirs()) await rm(join(this.root, "scores", dir, `${id}.json`), { force: true });
+    for (const dir of await this.scoreDirs())
+      await rm(join(this.root, "scores", dir, `${id}.json`), { force: true });
     await rm(join(this.root, "items", `${id}.json`), { force: true });
   }
 
@@ -88,11 +89,16 @@ export class PilotStore implements StepStore {
 
   // ---- step results ----
   async get<T>(answerId: string, stepKey: string): Promise<T | null> {
-    return readJsonOrNull<T>(join(this.root, "steps", this.safeId(answerId), `${this.safeName(stepKey)}.json`));
+    return readJsonOrNull<T>(
+      join(this.root, "steps", this.safeId(answerId), `${this.safeName(stepKey)}.json`),
+    );
   }
 
   async save(answerId: string, stepKey: string, output: unknown): Promise<void> {
-    await writeJsonAtomic(join(this.root, "steps", this.safeId(answerId), `${this.safeName(stepKey)}.json`), output);
+    await writeJsonAtomic(
+      join(this.root, "steps", this.safeId(answerId), `${this.safeName(stepKey)}.json`),
+      output,
+    );
   }
 
   async deleteSteps(answerId: string): Promise<void> {
@@ -108,17 +114,20 @@ export class PilotStore implements StepStore {
     const dir = join(this.root, "scores", PilotStore.engineDir(score.engineVersion));
     await writeJsonAtomic(join(dir, `${this.safeId(score.answerId)}.json`), score);
     const marker = join(dir, "ENGINE.json");
-    if (!(await readJsonOrNull(marker))) await writeJsonAtomic(marker, { engineVersion: score.engineVersion });
+    if (!(await readJsonOrNull(marker)))
+      await writeJsonAtomic(marker, { engineVersion: score.engineVersion });
   }
 
   async getScore(engineVersion: string, id: string): Promise<AnswerScore | null> {
-    return readJsonOrNull<AnswerScore>(join(this.root, "scores", PilotStore.engineDir(engineVersion), `${this.safeId(id)}.json`));
+    return readJsonOrNull<AnswerScore>(
+      join(this.root, "scores", PilotStore.engineDir(engineVersion), `${this.safeId(id)}.json`),
+    );
   }
 
   async scoresFor(engineVersion: string): Promise<Map<string, AnswerScore>> {
     const dir = join(this.root, "scores", PilotStore.engineDir(engineVersion));
     const out = new Map<string, AnswerScore>();
-    let files: string[] = [];
+    let files: string[];
     try {
       files = (await readdir(dir)).filter((f) => f.endsWith(".json") && f !== "ENGINE.json");
     } catch {

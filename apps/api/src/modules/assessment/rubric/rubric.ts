@@ -29,8 +29,11 @@ export async function loadRubricPrompt(
   dir = PROMPTS_DIR,
 ): Promise<RubricPrompt> {
   const template = await readFile(`${dir}${rubricFile}`, "utf8");
-  const descriptors = (await readFile(`${dir}${descriptorsFile}`, "utf8")).replace(/<!--[\s\S]*?-->/g, "").trim();
-  if (!template.includes("{{DESCRIPTORS}}")) throw new ConfigError(`${rubricFile} has no {{DESCRIPTORS}} slot`);
+  const descriptors = (await readFile(`${dir}${descriptorsFile}`, "utf8"))
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .trim();
+  if (!template.includes("{{DESCRIPTORS}}"))
+    throw new ConfigError(`${rubricFile} has no {{DESCRIPTORS}} slot`);
   const system = template.replace("{{DESCRIPTORS}}", descriptors);
   return { system, version: `${rubricFile.replace(/\.md$/, "")}#${shortHash(system)}` };
 }
@@ -125,7 +128,10 @@ const normalizeForMatch = (s: string): string =>
     .trim();
 
 /** Drop quotes the model did not copy from the transcript, so every piece of evidence is checkable. */
-export function keepVerifiedQuotes(out: RubricOut, transcript: Transcript): { out: RubricOut; dropped: number } {
+export function keepVerifiedQuotes(
+  out: RubricOut,
+  transcript: Transcript,
+): { out: RubricOut; dropped: number } {
   const hay = ` ${normalizeForMatch(transcriptWithFillers(transcript))} `;
   let dropped = 0;
   const ok = (q: string): boolean => {
@@ -167,7 +173,12 @@ export async function runRubric(
   ctx: QuestionContext,
 ): Promise<RubricResult> {
   const user = buildUserMessage(transcript, features, ctx);
-  const req = { system: deps.prompt.system, user, schemaName: "ielts_speaking_rubric", jsonSchema: RUBRIC_JSON_SCHEMA };
+  const req = {
+    system: deps.prompt.system,
+    user,
+    schemaName: "ielts_speaking_rubric",
+    jsonSchema: RUBRIC_JSON_SCHEMA,
+  };
   const attempt = async (llm: JsonLlm): Promise<RubricResult> => {
     const raw = await withRetry(
       async () => {
@@ -183,7 +194,13 @@ export async function runRubric(
       deps.sleep ?? realSleep,
     );
     const { out, dropped } = keepVerifiedQuotes(raw, transcript);
-    return { out, provider: llm.provider, model: llm.model, promptVersion: deps.prompt.version, droppedQuotes: dropped };
+    return {
+      out,
+      provider: llm.provider,
+      model: llm.model,
+      promptVersion: deps.prompt.version,
+      droppedQuotes: dropped,
+    };
   };
   try {
     return await attempt(deps.primary);

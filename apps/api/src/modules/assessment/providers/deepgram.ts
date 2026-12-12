@@ -44,7 +44,12 @@ export class DeepgramStt implements SpeechToText {
     if (!res.ok) {
       const body = (await res.text()).slice(0, 300);
       if (res.status === 400) throw new NonRetryableError(`Deepgram could not process the audio: ${body}`);
-      throw new ProviderError(`Deepgram returned ${res.status}: ${body}`, "deepgram", statusIsRetryable(res.status), res.status);
+      throw new ProviderError(
+        `Deepgram returned ${res.status}: ${body}`,
+        "deepgram",
+        statusIsRetryable(res.status),
+        res.status,
+      );
     }
     return parseDeepgramResponse(await res.json(), this.model);
   }
@@ -59,8 +64,11 @@ interface DeepgramWord {
 }
 
 export function parseDeepgramResponse(json: unknown, model: string): Transcript {
-  const alt = (json as { results?: { channels?: { alternatives?: { transcript?: string; words?: DeepgramWord[] }[] }[] } })
-    ?.results?.channels?.[0]?.alternatives?.[0];
+  const alt = (
+    json as {
+      results?: { channels?: { alternatives?: { transcript?: string; words?: DeepgramWord[] }[] }[] };
+    }
+  )?.results?.channels?.[0]?.alternatives?.[0];
   if (!alt) throw new ProviderError("Deepgram response has no transcript", "deepgram", false);
   const words: Word[] = (alt.words ?? []).map((w) => ({
     w: w.word.toLowerCase(),
@@ -70,5 +78,10 @@ export function parseDeepgramResponse(json: unknown, model: string): Transcript 
     conf: w.confidence,
   }));
   if (words.length === 0) throw new NonRetryableError("No speech was recognised in the recording");
-  return { text: alt.transcript ?? words.map((w) => w.punctuated).join(" "), words, provider: "deepgram", model };
+  return {
+    text: alt.transcript ?? words.map((w) => w.punctuated).join(" "),
+    words,
+    provider: "deepgram",
+    model,
+  };
 }

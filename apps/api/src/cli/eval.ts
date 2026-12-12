@@ -40,7 +40,8 @@ const engine = values.engine ?? engineVersions(deps).engineVersion;
 const items = await c.store.listItems();
 const labels = await c.store.allLabels();
 const scores = await c.store.scoresFor(engine);
-if (scores.size === 0) fail(`no scores for engine ${engine}; run npm run score -- --all first, or pick one from --list`);
+if (scores.size === 0)
+  fail(`no scores for engine ${engine}; run npm run score -- --all first, or pick one from --list`);
 
 // Transcripts for the word error rate, from the cached transcribe step.
 const transcripts = new Map<string, string>();

@@ -32,10 +32,16 @@ export function parseWav(buf: Buffer): WavInfo {
     } else if (id === "data") {
       if (!fmt) throw new NonRetryableError("data chunk before fmt chunk");
       // Streams written by some encoders leave the size as 0 or 0xFFFFFFFF; trust the file length then.
-      const dataLength = size === 0 || size === 0xffffffff ? buf.length - body : Math.min(size, buf.length - body);
+      const dataLength =
+        size === 0 || size === 0xffffffff ? buf.length - body : Math.min(size, buf.length - body);
       const bytesPerSecond = fmt.sampleRate * fmt.channels * (fmt.bitsPerSample / 8);
       if (!bytesPerSecond) throw new NonRetryableError("Invalid WAV format values");
-      return { ...fmt, dataOffset: body, dataLength, durationMs: Math.round((dataLength / bytesPerSecond) * 1000) };
+      return {
+        ...fmt,
+        dataOffset: body,
+        dataLength,
+        durationMs: Math.round((dataLength / bytesPerSecond) * 1000),
+      };
     }
     offset = body + size + (size % 2); // chunks are word aligned
   }

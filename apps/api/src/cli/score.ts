@@ -47,7 +47,9 @@ await Promise.all(
       if (s.status === "done") {
         done++;
         const b = (k: "fc" | "lr" | "gra" | "pron") => s.criteria[k]?.band ?? "-";
-        console.log(`✓ ${item.id}  fc ${b("fc")}  lr ${b("lr")}  gra ${b("gra")}  pron ${b("pron")}  ${s.flags.join(" ")}`);
+        console.log(
+          `✓ ${item.id}  fc ${b("fc")}  lr ${b("lr")}  gra ${b("gra")}  pron ${b("pron")}  ${s.flags.join(" ")}`,
+        );
       } else {
         failed++;
         console.log(`✗ ${item.id}  ${s.failure?.step}: ${s.failure?.message}`);

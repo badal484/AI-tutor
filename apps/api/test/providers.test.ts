@@ -33,9 +33,9 @@ describe("Deepgram", () => {
     expect(t.model).toBe("nova-3");
   });
   it("fails without speech", () => {
-    expect(() => parseDeepgramResponse({ results: { channels: [{ alternatives: [{ words: [] }] }] } }, "nova-3")).toThrow(
-      NonRetryableError,
-    );
+    expect(() =>
+      parseDeepgramResponse({ results: { channels: [{ alternatives: [{ words: [] }] }] } }, "nova-3"),
+    ).toThrow(NonRetryableError);
   });
   it("sends the scoring options and maps HTTP errors", async () => {
     const seen: string[] = [];
@@ -48,29 +48,49 @@ describe("Deepgram", () => {
     expect(seen[0]).toContain("filler_words=true");
 
     const status = (s: number) =>
-      new DeepgramStt("key", "nova-3", "en", (async () => new Response("{}", { status: s })) as typeof fetch).transcribe(toneWav(1));
+      new DeepgramStt(
+        "key",
+        "nova-3",
+        "en",
+        (async () => new Response("{}", { status: s })) as typeof fetch,
+      ).transcribe(toneWav(1));
     await expect(status(401)).rejects.toBeInstanceOf(ConfigError);
     await expect(status(400)).rejects.toBeInstanceOf(NonRetryableError);
     await expect(status(503)).rejects.toMatchObject({ retryable: true });
     await expect(status(503)).rejects.toBeInstanceOf(ProviderError);
   });
   it("names the missing key", async () => {
-    await expect(new DeepgramStt(undefined, "nova-3", "en").transcribe(toneWav(1))).rejects.toThrow(/DEEPGRAM_API_KEY/);
+    await expect(new DeepgramStt(undefined, "nova-3", "en").transcribe(toneWav(1))).rejects.toThrow(
+      /DEEPGRAM_API_KEY/,
+    );
   });
 });
 
 describe("Azure pronunciation aggregation", () => {
-  const seg = (offset: number, fluency: number, prosody: number | undefined, words: [string, number, string][]): AzureSegment => ({
+  const seg = (
+    offset: number,
+    fluency: number,
+    prosody: number | undefined,
+    words: [string, number, string][],
+  ): AzureSegment => ({
     Duration: 10_000_000 * words.length,
     NBest: [
       {
-        PronunciationAssessment: { FluencyScore: fluency, ...(prosody === undefined ? {} : { ProsodyScore: prosody }) },
+        PronunciationAssessment: {
+          FluencyScore: fluency,
+          ...(prosody === undefined ? {} : { ProsodyScore: prosody }),
+        },
         Words: words.map(([w, acc, err], i) => ({
           Word: w,
           Offset: offset + i * 10_000_000,
           Duration: 5_000_000,
           PronunciationAssessment: { AccuracyScore: acc, ErrorType: err },
-          Phonemes: [{ Phoneme: "t", PronunciationAssessment: { AccuracyScore: acc, NBestPhonemes: [{ Phoneme: "d", Score: 80 }] } }],
+          Phonemes: [
+            {
+              Phoneme: "t",
+              PronunciationAssessment: { AccuracyScore: acc, NBestPhonemes: [{ Phoneme: "d", Score: 80 }] },
+            },
+          ],
         })),
       },
     ],
@@ -96,7 +116,12 @@ describe("Azure pronunciation aggregation", () => {
     expect(r.prosody).toBe(80);
     // sorted [75, 80, 83.3, 85]: 0.4 * 75 + 0.2 * (80 + 83.33 + 85)
     expect(r.pronScore).toBeCloseTo(0.4 * 75 + 0.2 * (80 + 83.333 + 85), 0);
-    expect(r.words[1]).toMatchObject({ word: "teacher", errorType: "Mispronunciation", offsetMs: 1000, durationMs: 500 });
+    expect(r.words[1]).toMatchObject({
+      word: "teacher",
+      errorType: "Mispronunciation",
+      offsetMs: 1000,
+      durationMs: 500,
+    });
     expect(r.words[1]!.phonemes[0]!.nbest[0]).toEqual({ phoneme: "d", score: 80 });
   });
 

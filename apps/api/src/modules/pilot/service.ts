@@ -4,7 +4,7 @@ import { newId } from "../../lib/ids.js";
 import { scoreAnswer, type PipelineDeps } from "../assessment/pipeline.js";
 import type { AnswerScore } from "../assessment/types.js";
 import type { StorageProvider } from "../storage/types.js";
-import { PilotStore } from "./store.js";
+import type { PilotStore } from "./store.js";
 import { LabelSchema, type HumanLabel, type NewItem, type PilotItem } from "./types.js";
 
 export interface PilotServiceDeps {
@@ -31,8 +31,10 @@ export class PilotService {
     } catch (err) {
       throw new ApiError(422, "audio_unreadable", (err as Error).message);
     }
-    if (norm.info.durationMs < 5_000) throw new ApiError(422, "audio_too_short", "Recordings must be at least 5 seconds");
-    if (norm.info.durationMs > 6 * 60_000) throw new ApiError(422, "audio_too_long", "Recordings must be under 6 minutes");
+    if (norm.info.durationMs < 5_000)
+      throw new ApiError(422, "audio_too_short", "Recordings must be at least 5 seconds");
+    if (norm.info.durationMs > 6 * 60_000)
+      throw new ApiError(422, "audio_too_long", "Recordings must be under 6 minutes");
 
     const id = newId();
     const asM4a = this.d.storage.archiveFormat === "m4a";
@@ -83,7 +85,10 @@ export class PilotService {
   async playback(item: PilotItem): Promise<{ url: string } | { bytes: Buffer; contentType: string }> {
     const url = await this.d.storage.signedUrl(item.audio, 600);
     if (url) return { url };
-    return { bytes: await this.d.storage.get(item.audio), contentType: item.audio.key.endsWith(".m4a") ? "audio/mp4" : "audio/wav" };
+    return {
+      bytes: await this.d.storage.get(item.audio),
+      contentType: item.audio.key.endsWith(".m4a") ? "audio/mp4" : "audio/wav",
+    };
   }
 
   /** Consent withdrawn or a bad recording: delete the audio first, then every record that refers to it. */
@@ -99,7 +104,8 @@ export class PilotService {
     const item = await this.d.store.getItem(itemId);
     if (!item) throw new ApiError(404, "not_found", "No such item");
     const parsed = LabelSchema.safeParse(body);
-    if (!parsed.success) throw new ApiError(422, "invalid_label", parsed.error.issues.map((i) => i.message).join("; "));
+    if (!parsed.success)
+      throw new ApiError(422, "invalid_label", parsed.error.issues.map((i) => i.message).join("; "));
     const { note, ...bands } = parsed.data;
     const label: HumanLabel = {
       itemId,

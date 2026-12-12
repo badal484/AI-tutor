@@ -24,8 +24,10 @@ export class AzurePronunciation implements PronunciationAssessor {
   }
 
   async assess(wav: Buffer, referenceText: string): Promise<PronResult> {
-    if (!this.key || !this.region) throw new ConfigError("AZURE_SPEECH_KEY and AZURE_SPEECH_REGION must be set");
-    if (!referenceText.trim()) throw new NonRetryableError("Pronunciation needs a non-empty reference transcript");
+    if (!this.key || !this.region)
+      throw new ConfigError("AZURE_SPEECH_KEY and AZURE_SPEECH_REGION must be set");
+    if (!referenceText.trim())
+      throw new NonRetryableError("Pronunciation needs a non-empty reference transcript");
 
     const speechConfig = sdk.SpeechConfig.fromSubscription(this.key, this.region);
     speechConfig.speechRecognitionLanguage = this.locale;
@@ -79,7 +81,10 @@ export class AzurePronunciation implements PronunciationAssessor {
       recognizer.close();
     }
     if (segments.length === 0) throw new NonRetryableError("Azure recognised no speech in the recording");
-    return aggregateAzureSegments(segments.map((s) => JSON.parse(s) as AzureSegment), this.locale);
+    return aggregateAzureSegments(
+      segments.map((s) => JSON.parse(s) as AzureSegment),
+      this.locale,
+    );
   }
 }
 
@@ -91,7 +96,11 @@ function mapCancellation(code: sdk.CancellationErrorCode, details: string): Erro
     case sdk.CancellationErrorCode.BadRequestParameters:
       return new NonRetryableError(`Azure could not process the request: ${details}`);
     default:
-      return new ProviderError(`Azure cancelled (${sdk.CancellationErrorCode[code]}): ${details}`, "azure", true);
+      return new ProviderError(
+        `Azure cancelled (${sdk.CancellationErrorCode[code]}): ${details}`,
+        "azure",
+        true,
+      );
   }
 }
 
@@ -156,13 +165,14 @@ export function aggregateAzureSegments(segments: AzureSegment[], locale: string)
         errorType: wpa.ErrorType ?? "None",
         offsetMs: Math.round((w.Offset ?? 0) / TICKS_PER_MS),
         durationMs: Math.round((w.Duration ?? 0) / TICKS_PER_MS),
-        phonemes: (w.Phonemes ?? []).map(
-          (p): PhonemeScore => ({
-            phoneme: p.Phoneme,
-            accuracy: p.PronunciationAssessment?.AccuracyScore ?? 0,
-            nbest: (p.PronunciationAssessment?.NBestPhonemes ?? []).map((n) => ({ phoneme: n.Phoneme, score: n.Score })),
-          }),
-        ),
+        phonemes: (w.Phonemes ?? []).map((p): PhonemeScore => ({
+          phoneme: p.Phoneme,
+          accuracy: p.PronunciationAssessment?.AccuracyScore ?? 0,
+          nbest: (p.PronunciationAssessment?.NBestPhonemes ?? []).map((n) => ({
+            phoneme: n.Phoneme,
+            score: n.Score,
+          })),
+        })),
       });
     }
   }
@@ -175,7 +185,9 @@ export function aggregateAzureSegments(segments: AzureSegment[], locale: string)
   const fluency = durTotal ? fluencyW / durTotal : 0;
   const prosody = prosodyDur ? prosodyW / prosodyDur : null;
 
-  const parts = [accuracy, fluency, completeness, ...(prosody === null ? [] : [prosody])].sort((a, b) => a - b);
+  const parts = [accuracy, fluency, completeness, ...(prosody === null ? [] : [prosody])].sort(
+    (a, b) => a - b,
+  );
   const pronScore =
     prosody === null
       ? parts[0]! * 0.6 + parts[1]! * 0.2 + parts[2]! * 0.2

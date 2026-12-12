@@ -40,10 +40,15 @@ describe("evaluate", () => {
   it("fails an accent group whose error is more than 0.25 above overall, once it has 30 answers", () => {
     const a = dataset(60, "south_asian", 0);
     const b = dataset(30, "west_african", 1);
-    const r = evaluate([...a.items, ...b.items], [...a.labels, ...b.labels], new Map([...a.scores, ...b.scores]), {
-      now,
-      minWithinHalf: 0.5,
-    });
+    const r = evaluate(
+      [...a.items, ...b.items],
+      [...a.labels, ...b.labels],
+      new Map([...a.scores, ...b.scores]),
+      {
+        now,
+        minWithinHalf: 0.5,
+      },
+    );
     const check = r.gate.checks.find((c) => c.name === "pron: west_african error within 0.25 of overall");
     expect(check?.passed).toBe(false);
     expect(r.criteria.pron.byAccentGroup.find((g) => g.group === "west_african")?.countsForGate).toBe(true);
@@ -52,11 +57,19 @@ describe("evaluate", () => {
   it("shows small groups without letting them decide the gate", () => {
     const a = dataset(40, "south_asian", 0);
     const b = dataset(5, "east_asian", 2);
-    const r = evaluate([...a.items, ...b.items], [...a.labels, ...b.labels], new Map([...a.scores, ...b.scores]), {
-      now,
-      minWithinHalf: 0.5,
+    const r = evaluate(
+      [...a.items, ...b.items],
+      [...a.labels, ...b.labels],
+      new Map([...a.scores, ...b.scores]),
+      {
+        now,
+        minWithinHalf: 0.5,
+      },
+    );
+    expect(r.criteria.fc.byAccentGroup.find((g) => g.group === "east_asian")).toMatchObject({
+      n: 5,
+      countsForGate: false,
     });
-    expect(r.criteria.fc.byAccentGroup.find((g) => g.group === "east_asian")).toMatchObject({ n: 5, countsForGate: false });
     expect(r.gate.checks.some((c) => c.name.includes("east_asian"))).toBe(false);
   });
 
@@ -71,21 +84,34 @@ describe("evaluate", () => {
     const a = item();
     const b = item();
     const failed = { ...score(a.id, 6), status: "failed" as const, criteria: {} };
-    const r = evaluate([a, b], [], new Map([[a.id, failed], [b.id, score(b.id, 6, ["uncalibrated"])]]), { now });
+    const r = evaluate(
+      [a, b],
+      [],
+      new Map([
+        [a.id, failed],
+        [b.id, score(b.id, 6, ["uncalibrated"])],
+      ]),
+      { now },
+    );
     expect(r.items).toMatchObject({ failed: 1, uncalibrated: 1, scored: 1 });
   });
 
   it("applies the offline gate against a stable baseline", () => {
     const good = dataset(40, "south_asian", 0, "x");
     const base = evaluate(good.items, good.labels, good.scores, { now });
-    const worse = new Map([...good.scores].map(([id, s], i) => [id, i % 4 === 0 ? score(id, s.criteria.fc!.band + 1.5) : s]));
+    const worse = new Map(
+      [...good.scores].map(([id, s], i) => [id, i % 4 === 0 ? score(id, s.criteria.fc!.band + 1.5) : s]),
+    );
     const r = evaluate(good.items, good.labels, worse, { now, baseline: base, minWithinHalf: 0.5 });
     expect(r.gate.checks.find((c) => c.name.startsWith("fc: within-half drop"))?.passed).toBe(false);
   });
 
   it("reports word error rate by accent group when reference transcripts exist", () => {
     const it1 = item({ referenceTranscript: "I went to the market" });
-    const r = evaluate([it1], [], new Map(), { now, transcripts: new Map([[it1.id, "I want to the market"]]) });
+    const r = evaluate([it1], [], new Map(), {
+      now,
+      transcripts: new Map([[it1.id, "I want to the market"]]),
+    });
     expect(r.werByAccentGroup).toEqual([{ group: "south_asian", n: 1, meanWer: 0.2 }]);
   });
 

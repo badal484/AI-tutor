@@ -43,7 +43,11 @@ export function provisionalBand(criterion: Criterion, raw: number): number {
   return roundHalf(raw);
 }
 
-export function applyCalibration(criterion: Criterion, raw: number, model: CalibrationModel | null): Calibrated {
+export function applyCalibration(
+  criterion: Criterion,
+  raw: number,
+  model: CalibrationModel | null,
+): Calibrated {
   if (!model) {
     const band = provisionalBand(criterion, raw);
     return {
@@ -57,7 +61,13 @@ export function applyCalibration(criterion: Criterion, raw: number, model: Calib
   const pred = clampBand(predictIsotonic(model.model, raw));
   const band = roundHalf(pred);
   const hw = halfWidthFor(model, band);
-  return { band, ciLow: clampBand(band - hw), ciHigh: clampBand(band + hw), calibrated: true, modelId: model.id };
+  return {
+    band,
+    ciLow: clampBand(band - hw),
+    ciHigh: clampBand(band + hw),
+    calibrated: true,
+    modelId: model.id,
+  };
 }
 
 function halfWidthFor(model: CalibrationModel, band: number): number {
@@ -92,7 +102,8 @@ export function fitCalibrationModel(
   trainSetVersion: string,
   now = new Date(),
 ): CalibrationModel {
-  if (train.length < 10) throw new Error(`${criterion}: need at least 10 graded answers to fit, got ${train.length}`);
+  if (train.length < 10)
+    throw new Error(`${criterion}: need at least 10 graded answers to fit, got ${train.length}`);
   const model = fitIsotonic(
     train.map((r) => r.raw),
     train.map((r) => r.human),
@@ -110,7 +121,11 @@ export function fitCalibrationModel(
   ];
   const intervals = buckets.map(([lo, hi]) => {
     const inBucket = errs.filter((e) => e.pred >= lo && e.pred < hi).map((e) => e.err);
-    return { bucketLow: lo, bucketHigh: hi, halfWidth: inBucket.length >= 8 ? conformalHalfWidth(inBucket) : pooled };
+    return {
+      bucketLow: lo,
+      bucketHigh: hi,
+      halfWidth: inBucket.length >= 8 ? conformalHalfWidth(inBucket) : pooled,
+    };
   });
   const mae = errs.length ? errs.reduce((s, e) => s + e.err, 0) / errs.length : NaN;
   const body = { criterion, model, intervals, trainSetVersion };
@@ -123,7 +138,11 @@ export function fitCalibrationModel(
     defaultHalfWidth: pooled,
     trainSetVersion,
     status: "candidate",
-    metrics: { nTrain: train.length, nCalibration: calib.length, maeCalibration: Math.round(mae * 1000) / 1000 },
+    metrics: {
+      nTrain: train.length,
+      nCalibration: calib.length,
+      maeCalibration: Math.round(mae * 1000) / 1000,
+    },
     createdAt: now.toISOString(),
   };
 }
@@ -146,7 +165,9 @@ export class CalibrationRegistry {
 
   async list(): Promise<string[]> {
     try {
-      return (await readdir(join(this.dir, "models"))).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+      return (await readdir(join(this.dir, "models")))
+        .filter((f) => f.endsWith(".json"))
+        .map((f) => f.slice(0, -5));
     } catch {
       return [];
     }

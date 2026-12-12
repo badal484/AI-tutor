@@ -34,7 +34,9 @@ export class ImageKitStorage implements StorageProvider {
 
   private ik(): ImageKitClient {
     if (!this.privateKey || !this.urlEndpoint) {
-      throw new ConfigError("IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT must be set when STORAGE_PROVIDER=imagekit");
+      throw new ConfigError(
+        "IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT must be set when STORAGE_PROVIDER=imagekit",
+      );
     }
     this.client ??= new ImageKit({ privateKey: this.privateKey });
     return this.client;
@@ -53,7 +55,8 @@ export class ImageKitStorage implements StorageProvider {
         useUniqueFileName: false,
         overwriteFile: false,
       });
-      if (!res.fileId || !res.filePath) throw new ProviderError("ImageKit upload returned no fileId", "imagekit", true);
+      if (!res.fileId || !res.filePath)
+        throw new ProviderError("ImageKit upload returned no fileId", "imagekit", true);
       return { key: res.filePath, fileId: res.fileId, bytes: body.length, contentType };
     } catch (err) {
       if (err instanceof ProviderError || err instanceof ConfigError) throw err;
@@ -73,7 +76,13 @@ export class ImageKitStorage implements StorageProvider {
   async get(obj: Pick<StoredObject, "key">): Promise<Buffer> {
     const url = await this.signedUrl(obj, 300);
     const res = await this.fetchImpl(url, { signal: AbortSignal.timeout(60_000) });
-    if (!res.ok) throw new ProviderError(`ImageKit download returned ${res.status}`, "imagekit", res.status >= 500 || res.status === 429, res.status);
+    if (!res.ok)
+      throw new ProviderError(
+        `ImageKit download returned ${res.status}`,
+        "imagekit",
+        res.status >= 500 || res.status === 429,
+        res.status,
+      );
     return Buffer.from(await res.arrayBuffer());
   }
 

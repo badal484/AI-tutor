@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { encodeWav } from "../src/lib/wav.js";
 import type { CalibrationModel } from "../src/modules/assessment/calibration/model.js";
 import { MemoryStepStore, type PipelineDeps } from "../src/modules/assessment/pipeline.js";
-import type { Embedder, JsonLlm, PronunciationAssessor, SpeechToText } from "../src/modules/assessment/providers/types.js";
+import type {
+  Embedder,
+  JsonLlm,
+  PronunciationAssessor,
+  SpeechToText,
+} from "../src/modules/assessment/providers/types.js";
 import type { PronResult, RubricOut, Transcript, Word } from "../src/modules/assessment/types.js";
 
 /** A sine tone as a 16 kHz mono WAV: real audio bytes without shipping a recording. */
@@ -19,7 +24,10 @@ export function toneWav(seconds: number, hz = 220, rate = 16000): Buffer {
  * Build a transcript from text. Each word takes wordMs; "|" marks a pause of pauseMs (e.g. "I went | to").
  * Punctuation stays on the punctuated form.
  */
-export function makeTranscript(text: string, opts: { wordMs?: number; gapMs?: number; pauseMs?: number } = {}): Transcript {
+export function makeTranscript(
+  text: string,
+  opts: { wordMs?: number; gapMs?: number; pauseMs?: number } = {},
+): Transcript {
   const wordMs = opts.wordMs ?? 300;
   const gapMs = opts.gapMs ?? 50;
   const pauseMs = opts.pauseMs ?? 800;
@@ -52,17 +60,35 @@ export function pronResult(score = 80): PronResult {
     completeness: 100,
     pronScore: score,
     words: [
-      { word: "influenced", accuracy: 40, errorType: "Mispronunciation", offsetMs: 2000, durationMs: 400, phonemes: [] },
+      {
+        word: "influenced",
+        accuracy: 40,
+        errorType: "Mispronunciation",
+        offsetMs: 2000,
+        durationMs: 400,
+        phonemes: [],
+      },
       { word: "teacher", accuracy: 95, errorType: "None", offsetMs: 1000, durationMs: 300, phonemes: [] },
     ],
     segments: 1,
   };
 }
 
-export function rubricOut(bands: { fc: number; lr: number; gra: number }, quote = "she always encouraged us to read"): RubricOut {
+export function rubricOut(
+  bands: { fc: number; lr: number; gra: number },
+  quote = "she always encouraged us to read",
+): RubricOut {
   const c = (band: number) => ({ evidence_for: [quote], evidence_against: [], band });
   return {
-    errors: [{ quote: "she taught us English", fix: "she taught us English", category: "none", kind: "variety", severity: "minor" }],
+    errors: [
+      {
+        quote: "she taught us English",
+        fix: "she taught us English",
+        category: "none",
+        kind: "variety",
+        severity: "minor",
+      },
+    ],
     fc: c(bands.fc),
     lr: c(bands.lr),
     gra: c(bands.gra),
@@ -122,7 +148,9 @@ export class FakeEmbedder implements Embedder {
 
 export const noSleep = async () => undefined;
 
-export function fakeDeps(over: Partial<PipelineDeps> = {}): PipelineDeps & { stt: FakeStt; pron: FakePron; rubricLlm: FakeLlm } {
+export function fakeDeps(
+  over: Partial<PipelineDeps> = {},
+): PipelineDeps & { stt: FakeStt; pron: FakePron; rubricLlm: FakeLlm } {
   return {
     stt: new FakeStt(makeTranscript(SAMPLE_ANSWER, { wordMs: 380 })),
     pron: new FakePron(),
@@ -140,7 +168,11 @@ export function fakeDeps(over: Partial<PipelineDeps> = {}): PipelineDeps & { stt
 }
 
 /** A calibration model that shifts every raw band up by `shift`, for tests. */
-export function shiftModel(criterion: "fc" | "lr" | "gra" | "pron", shift: number, id = `cal_${criterion}_test`): CalibrationModel {
+export function shiftModel(
+  criterion: "fc" | "lr" | "gra" | "pron",
+  shift: number,
+  id = `cal_${criterion}_test`,
+): CalibrationModel {
   return {
     id,
     criterion,

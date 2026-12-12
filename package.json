@@ -1,10 +1,15 @@
 {
   "name": "ai-tutor",
   "private": true,
+  "type": "module",
   "version": "0.1.0",
   "description": "AI English speaking tutor: IELTS speaking assessment pipeline, evaluation harness and pilot tools",
-  "workspaces": ["apps/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "npm run dev -w @ai-tutor/api",
     "dev:web": "npm run dev -w @ai-tutor/web",
@@ -19,5 +24,14 @@
     "calibrate": "npm run calibrate -w @ai-tutor/api --",
     "import-grades": "npm run import-grades -w @ai-tutor/api --",
     "import-answers": "npm run import-answers -w @ai-tutor/api --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

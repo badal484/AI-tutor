@@ -26,3 +26,12 @@ describe("environment", () => {
     expect(() => parseGraderTokens("trainer_a:short")).toThrow();
   });
 });
+
+describe("consent text", () => {
+  it("the recording page and the API name the same consent version", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const { PILOT_CONSENT_VERSION } = await import("../src/modules/pilot/types.js");
+    const page = await readFile(new URL("../../web/src/consent.ts", import.meta.url), "utf8");
+    expect(page).toContain(`CONSENT_VERSION = "${PILOT_CONSENT_VERSION}"`);
+  });
+});

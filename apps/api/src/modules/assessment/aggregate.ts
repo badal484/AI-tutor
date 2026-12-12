@@ -63,7 +63,11 @@ export interface OverallResult {
   scoredSeconds: number;
 }
 
-export function gateReasons(c: Partial<Record<Criterion, CriterionScore>>, scoredSeconds: number, gate: PublicGate): string[] {
+export function gateReasons(
+  c: Partial<Record<Criterion, CriterionScore>>,
+  scoredSeconds: number,
+  gate: PublicGate,
+): string[] {
   const reasons: string[] = [];
   for (const crit of CRITERIA) {
     const cs = c[crit];
@@ -71,7 +75,8 @@ export function gateReasons(c: Partial<Record<Criterion, CriterionScore>>, score
     else if (!cs.calibrated) reasons.push(`${crit}: not calibrated against human grades yet`);
     const pub = gate.published[crit];
     if (pub === undefined) reasons.push(`${crit}: no published agreement`);
-    else if (pub < gate.minWithinHalf) reasons.push(`${crit}: agreement ${pub.toFixed(2)} below ${gate.minWithinHalf}`);
+    else if (pub < gate.minWithinHalf)
+      reasons.push(`${crit}: agreement ${pub.toFixed(2)} below ${gate.minWithinHalf}`);
   }
   if (scoredSeconds < gate.minScoredSeconds) {
     reasons.push(`only ${Math.round(scoredSeconds)} s of scored speech (needs ${gate.minScoredSeconds})`);
@@ -84,7 +89,10 @@ export function gateReasons(c: Partial<Record<Criterion, CriterionScore>>, score
  * does. The range uses the spread of the four intervals, sqrt(Σ h²) / 4. The band itself appears
  * only when the gate passes.
  */
-export function overall(answers: AnswerScore[], gate: PublicGate): { criteria: Partial<Record<Criterion, CriterionScore>>; result: OverallResult } {
+export function overall(
+  answers: AnswerScore[],
+  gate: PublicGate,
+): { criteria: Partial<Record<Criterion, CriterionScore>>; result: OverallResult } {
   const criteria: Partial<Record<Criterion, CriterionScore>> = {};
   for (const crit of CRITERIA) {
     const s = sessionBand(answers, crit);
@@ -95,12 +103,21 @@ export function overall(answers: AnswerScore[], gate: PublicGate): { criteria: P
   if (present.length < 4) {
     return {
       criteria,
-      result: { overallBand: null, range: [0, 0], gatePassed: false, gateReasons: gateReasons(criteria, scoredSeconds, gate), scoredSeconds },
+      result: {
+        overallBand: null,
+        range: [0, 0],
+        gatePassed: false,
+        gateReasons: gateReasons(criteria, scoredSeconds, gate),
+        scoredSeconds,
+      },
     };
   }
   const mean = present.reduce((s, c) => s + c.band, 0) / 4;
   const spread = Math.sqrt(present.reduce((s, c) => s + ((c.ciHigh - c.ciLow) / 2) ** 2, 0)) / 4;
-  const range: [number, number] = [roundHalfDown(mean - Math.max(0.25, spread)), roundHalfUp(mean + Math.max(0.25, spread))];
+  const range: [number, number] = [
+    roundHalfDown(mean - Math.max(0.25, spread)),
+    roundHalfUp(mean + Math.max(0.25, spread)),
+  ];
   const reasons = gateReasons(criteria, scoredSeconds, gate);
   return {
     criteria,

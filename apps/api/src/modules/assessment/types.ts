@@ -86,7 +86,11 @@ export type FlaggedItem = z.infer<typeof FlaggedItemSchema>;
 export const RawCriterionSchema = z.object({
   evidence_for: z.array(z.string()),
   evidence_against: z.array(z.string()),
-  band: z.number().min(0).max(9).refine((b) => Number.isInteger(b * 2), "band must be a half-band step"),
+  band: z
+    .number()
+    .min(0)
+    .max(9)
+    .refine((b) => Number.isInteger(b * 2), "band must be a half-band step"),
 });
 export type RawCriterion = z.infer<typeof RawCriterionSchema>;
 

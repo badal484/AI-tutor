@@ -55,9 +55,13 @@ describe("language features", () => {
   });
 
   it("uses a CEFR list when one is installed", () => {
-    const lex = parseCefrLexicon("# word,level\ninfluenced,B2\nteacher,A1\nconfidence,B1\nconfidence,B2\ncareer,B1\n");
+    const lex = parseCefrLexicon(
+      "# word,level\ninfluenced,B2\nteacher,A1\nconfidence,B1\nconfidence,B2\ncareer,B1\n",
+    );
     expect(lex.get("confidence")).toBe("B1"); // lowest level wins
-    const f = computeFeatures(makeTranscript("The teacher influenced my career and my confidence."), { lexicon: lex });
+    const f = computeFeatures(makeTranscript("The teacher influenced my career and my confidence."), {
+      lexicon: lex,
+    });
     expect(f.above_b1_share).toBe(0.25);
   });
 
@@ -75,7 +79,10 @@ describe("language features", () => {
 describe("mtld", () => {
   it("is low for repetitive text and higher for varied text", () => {
     const rep = Array.from({ length: 100 }, (_, i) => ["the", "cat", "sat"][i % 3]!);
-    const varied = "the quick brown fox jumps over a lazy dog while seven wizards quietly judge every boxer near my old house today".split(" ");
+    const varied =
+      "the quick brown fox jumps over a lazy dog while seven wizards quietly judge every boxer near my old house today".split(
+        " ",
+      );
     expect(mtld(rep)).toBeLessThan(10);
     expect(mtld([...varied, ...varied.reverse()])).toBeGreaterThan(mtld(rep));
   });

@@ -62,17 +62,33 @@ describe("ImageKit storage", () => {
     const s = new ImageKitStorage("private_x", endpoint, "/ai-tutor/pilot-audio", fetch, client);
     expect(s.archiveFormat).toBe("m4a");
     const obj = await s.put("abc.m4a", Buffer.from("aac"), "audio/mp4");
-    expect(obj).toEqual({ key: "/ai-tutor/pilot-audio/abc.m4a", fileId: "file_123", bytes: 3, contentType: "audio/mp4" });
-    expect(calls.upload![0]).toMatchObject({ fileName: "abc.m4a", folder: "/ai-tutor/pilot-audio", isPrivateFile: true, overwriteFile: false });
+    expect(obj).toEqual({
+      key: "/ai-tutor/pilot-audio/abc.m4a",
+      fileId: "file_123",
+      bytes: 3,
+      contentType: "audio/mp4",
+    });
+    expect(calls.upload![0]).toMatchObject({
+      fileName: "abc.m4a",
+      folder: "/ai-tutor/pilot-audio",
+      isPrivateFile: true,
+      overwriteFile: false,
+    });
   });
 
   it("gives short-lived signed URLs and reads through them", async () => {
     const { client, calls } = fakeClient();
     const seen: string[] = [];
-    const s = new ImageKitStorage("private_x", endpoint, "/f", (async (url: string) => {
-      seen.push(url);
-      return new Response("bytes", { status: 200 });
-    }) as typeof fetch, client);
+    const s = new ImageKitStorage(
+      "private_x",
+      endpoint,
+      "/f",
+      (async (url: string) => {
+        seen.push(url);
+        return new Response("bytes", { status: 200 });
+      }) as typeof fetch,
+      client,
+    );
     expect(await s.signedUrl({ key: "/f/a.m4a" }, 600)).toBe(`${endpoint}/f/a.m4a?ik-t=600&ik-s=sig`);
     expect(calls.buildSrc![0]).toMatchObject({ signed: true, expiresIn: 600 });
     expect((await s.get({ key: "/f/a.m4a" })).toString()).toBe("bytes");
@@ -89,20 +105,34 @@ describe("ImageKit storage", () => {
 
   it("treats an already-deleted file as deleted", async () => {
     const { client } = fakeClient({ deleteError: Object.assign(new Error("not found"), { status: 404 }) });
-    await expect(new ImageKitStorage("k", endpoint, "/f", fetch, client).delete({ key: "/f/a", fileId: "x" })).resolves.toBeUndefined();
+    await expect(
+      new ImageKitStorage("k", endpoint, "/f", fetch, client).delete({ key: "/f/a", fileId: "x" }),
+    ).resolves.toBeUndefined();
   });
 
   it("maps errors: a rejected key is a setting to fix, an outage can be retried", async () => {
-    const bad = new ImageKitStorage("k", endpoint, "/f", fetch, fakeClient({ uploadError: Object.assign(new Error("no"), { status: 401 }) }).client);
+    const bad = new ImageKitStorage(
+      "k",
+      endpoint,
+      "/f",
+      fetch,
+      fakeClient({ uploadError: Object.assign(new Error("no"), { status: 401 }) }).client,
+    );
     await expect(bad.put("a.m4a", Buffer.from(""), "audio/mp4")).rejects.toBeInstanceOf(ConfigError);
-    const down = new ImageKitStorage("k", endpoint, "/f", fetch, fakeClient({ uploadError: Object.assign(new Error("busy"), { status: 503 }) }).client);
+    const down = new ImageKitStorage(
+      "k",
+      endpoint,
+      "/f",
+      fetch,
+      fakeClient({ uploadError: Object.assign(new Error("busy"), { status: 503 }) }).client,
+    );
     await expect(down.put("a.m4a", Buffer.from(""), "audio/mp4")).rejects.toMatchObject({ retryable: true });
     await expect(down.put("a.m4a", Buffer.from(""), "audio/mp4")).rejects.toBeInstanceOf(ProviderError);
   });
 
   it("names the missing settings", async () => {
-    await expect(new ImageKitStorage(undefined, undefined, "/f").put("a", Buffer.from(""), "audio/mp4")).rejects.toThrow(
-      /IMAGEKIT_PRIVATE_KEY/,
-    );
+    await expect(
+      new ImageKitStorage(undefined, undefined, "/f").put("a", Buffer.from(""), "audio/mp4"),
+    ).rejects.toThrow(/IMAGEKIT_PRIVATE_KEY/);
   });
 });

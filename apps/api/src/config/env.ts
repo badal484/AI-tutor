@@ -1,4 +1,6 @@
-import "dotenv/config";
+import { config } from "dotenv";
+
+config({ quiet: true }); // apps/api/.env, when present; real environment variables win
 import { z } from "zod";
 
 /**
@@ -79,7 +81,8 @@ export function parseGraderTokens(raw: string | undefined): Map<string, string> 
   for (const pair of raw.split(",")) {
     const [graderId, token] = pair.split(":").map((s) => s.trim());
     if (!graderId || !token) throw new Error(`GRADER_TOKENS entry "${pair}" must look like grader_id:token`);
-    if (token.length < 16) throw new Error(`GRADER_TOKENS token for ${graderId} must be at least 16 characters`);
+    if (token.length < 16)
+      throw new Error(`GRADER_TOKENS token for ${graderId} must be at least 16 characters`);
     byToken.set(token, graderId);
   }
   return byToken;

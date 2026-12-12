@@ -46,9 +46,13 @@ export function makeAuth(env: Env) {
         (roles.includes("admin") && !!env.ADMIN_TOKEN) ||
         (roles.includes("grader") && graders.size > 0) ||
         (roles.includes("recorder") && !!env.RECORDER_TOKEN);
-      if (!configured) return next(new ApiError(503, "not_configured", `Set the token for ${roles.join(" or ")} access first`));
+      if (!configured)
+        return next(
+          new ApiError(503, "not_configured", `Set the token for ${roles.join(" or ")} access first`),
+        );
       const p = identify(req);
-      if (!p || !roles.includes(p.role)) return next(new ApiError(401, "unauthorized", "Missing or wrong access token"));
+      if (!p || !roles.includes(p.role))
+        return next(new ApiError(401, "unauthorized", "Missing or wrong access token"));
       req.principal = p;
       next();
     };

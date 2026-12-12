@@ -89,7 +89,18 @@ export const SUBORDINATORS = new Set([
   "wherever",
 ]);
 export const COORDINATORS = new Set(["and", "but", "so", "or", "yet"]);
-export const SUBJECT_PRONOUNS = new Set(["i", "you", "he", "she", "it", "we", "they", "there", "this", "that"]);
+export const SUBJECT_PRONOUNS = new Set([
+  "i",
+  "you",
+  "he",
+  "she",
+  "it",
+  "we",
+  "they",
+  "there",
+  "this",
+  "that",
+]);
 
 export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 export type CefrLexicon = Map<string, CefrLevel>;

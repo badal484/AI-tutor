@@ -50,20 +50,28 @@ describe("retry", () => {
   it("stops at once on errors that can't succeed later", async () => {
     let calls = 0;
     await expect(
-      withRetry(async () => {
-        calls++;
-        throw new ConfigError("no key");
-      }, policy, async () => undefined),
+      withRetry(
+        async () => {
+          calls++;
+          throw new ConfigError("no key");
+        },
+        policy,
+        async () => undefined,
+      ),
     ).rejects.toThrow("no key");
     expect(calls).toBe(1);
   });
   it("gives up after the last retry", async () => {
     let calls = 0;
     await expect(
-      withRetry(async () => {
-        calls++;
-        throw new Error("down");
-      }, policy, async () => undefined),
+      withRetry(
+        async () => {
+          calls++;
+          throw new Error("down");
+        },
+        policy,
+        async () => undefined,
+      ),
     ).rejects.toThrow("down");
     expect(calls).toBe(3);
   });

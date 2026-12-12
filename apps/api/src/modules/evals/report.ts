@@ -8,14 +8,17 @@ const f = (x: number | null | undefined, pct = false): string =>
 const row = (label: string, m: PairMetrics): string =>
   `| ${label} | ${m.n} | ${f(m.exact, true)} | ${f(m.withinHalf, true)} | ${f(m.mae)} | ${f(m.bias)} | ${f(m.qwk)} |`;
 
-const HEAD = "| | n | exact | within ½ band | MAE | bias (AI − human) | QWK |\n|---|---:|---:|---:|---:|---:|---:|";
+const HEAD =
+  "| | n | exact | within ½ band | MAE | bias (AI − human) | QWK |\n|---|---:|---:|---:|---:|---:|---:|";
 
 /** A readable report for the founder and the trainers; the JSON next to it is the source of truth. */
 export function renderMarkdown(r: EvalReport): string {
   const out: string[] = [];
   out.push(`# Scoring agreement report`);
   out.push("");
-  out.push(`Generated ${r.generatedAt} on the **${r.split}** split. Engine: \`${r.engineVersion ?? "none"}\`.`);
+  out.push(
+    `Generated ${r.generatedAt} on the **${r.split}** split. Engine: \`${r.engineVersion ?? "none"}\`.`,
+  );
   out.push("");
   out.push(
     `Items: ${r.items.total} in split, ${r.items.scored} scored, ${r.items.graded} with blind human grades, ` +
@@ -39,13 +42,16 @@ export function renderMarkdown(r: EvalReport): string {
   out.push("");
   out.push("## Low band slice (human average 5 or below)");
   out.push("");
-  out.push("Score compression shows up here first: a scorer that never gives low bands has a large positive bias.");
+  out.push(
+    "Score compression shows up here first: a scorer that never gives low bands has a large positive bias.",
+  );
   out.push("");
   out.push(HEAD);
   for (const c of CRITERIA) out.push(row(CRITERION_NAMES[c], r.criteria[c].lowBand));
   out.push("");
   out.push("| | AI band spread (sd) | human band spread (sd) |\n|---|---:|---:|");
-  for (const c of CRITERIA) out.push(`| ${CRITERION_NAMES[c]} | ${f(r.criteria[c].aiStdev)} | ${f(r.criteria[c].humanStdev)} |`);
+  for (const c of CRITERIA)
+    out.push(`| ${CRITERION_NAMES[c]} | ${f(r.criteria[c].aiStdev)} | ${f(r.criteria[c].humanStdev)} |`);
   out.push("");
   for (const [title, key] of [
     ["By accent group", "byAccentGroup"],

@@ -32,7 +32,9 @@ const live = (await readJsonOrNull<Partial<Record<Criterion, string>>>(join(dir,
 for (const crit of CRITERIA) {
   const m = models[crit];
   await writeJsonAtomic(join(dir, "models", `${m.id}.json`), m);
-  console.log(`${crit}: ${m.id}  train ${m.metrics.nTrain}  calib ${m.metrics.nCalibration}  calib MAE ${m.metrics.maeCalibration}  ±${m.defaultHalfWidth}`);
+  console.log(
+    `${crit}: ${m.id}  train ${m.metrics.nTrain}  calib ${m.metrics.nCalibration}  calib MAE ${m.metrics.maeCalibration}  ±${m.defaultHalfWidth}`,
+  );
   live[crit] = m.id;
 }
 if (values.promote) {

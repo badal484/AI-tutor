@@ -33,7 +33,9 @@ export async function buildPipeline(env: Env, store: PilotStore): Promise<Pipeli
     rubricLlm: new GeminiJsonLlm(env.GEMINI_API_KEY, env.GEMINI_MODEL),
     rubricFallback: env.OPENAI_API_KEY ? new OpenAiJsonLlm(env.OPENAI_API_KEY, env.OPENAI_MODEL) : null,
     rubricPrompt,
-    embedder: env.RELEVANCE_ENABLED ? new GeminiEmbedder(env.GEMINI_API_KEY, env.GEMINI_EMBEDDING_MODEL) : null,
+    embedder: env.RELEVANCE_ENABLED
+      ? new GeminiEmbedder(env.GEMINI_API_KEY, env.GEMINI_EMBEDDING_MODEL)
+      : null,
     lexicon,
     calibration,
     steps: store,
@@ -47,7 +49,10 @@ export interface Container {
   pilot: PilotService;
 }
 
-export function buildContainer(env: Env, overrides: Partial<Pick<Container, "storage">> & { pipeline?: () => Promise<PipelineDeps> } = {}): Container {
+export function buildContainer(
+  env: Env,
+  overrides: Partial<Pick<Container, "storage">> & { pipeline?: () => Promise<PipelineDeps> } = {},
+): Container {
   const store = new PilotStore(resolve(env.DATA_DIR));
   const storage = overrides.storage ?? buildStorage(env);
   const pilot = new PilotService({

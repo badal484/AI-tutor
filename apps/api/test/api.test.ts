@@ -25,7 +25,10 @@ beforeEach(async () => {
     RECORDER_TOKEN: RECORDER,
     GRADER_TOKENS: `trainer_a:${TA},trainer_b:${TB}`,
   });
-  c = buildContainer(env, { storage: new LocalStorage(`${t.dir}/audio`), pipeline: async () => fakeDeps({ steps: c.store }) });
+  c = buildContainer(env, {
+    storage: new LocalStorage(`${t.dir}/audio`),
+    pipeline: async () => fakeDeps({ steps: c.store }),
+  });
   app = createApp(c);
 });
 afterEach(async () => cleanup());
@@ -63,7 +66,13 @@ describe("pilot API", () => {
     expect(res.status).toBe(201);
     expect(res.body.durationMs).toBe(8000);
     const item = await c.store.getItem(res.body.id);
-    expect(item).toMatchObject({ speakerCode: "SA-001", accentGroup: "south_asian", part: 2, selfReportedBand: 6.5, source: "recorded" });
+    expect(item).toMatchObject({
+      speakerCode: "SA-001",
+      accentGroup: "south_asian",
+      part: 2,
+      selfReportedBand: 6.5,
+      source: "recorded",
+    });
     expect(item!.consent).toMatchObject({ audio: true, research: true, version: PILOT_CONSENT_VERSION });
   });
 
@@ -86,14 +95,21 @@ describe("pilot API", () => {
 
   it("keeps grading blind: no AI scores, accent or first language, and only the grader's own queue", async () => {
     const { body } = await upload();
-    await request(app).post(`/v1/pilot/items/${body.id}/score`).set("authorization", `Bearer ${ADMIN}`).expect(200);
+    await request(app)
+      .post(`/v1/pilot/items/${body.id}/score`)
+      .set("authorization", `Bearer ${ADMIN}`)
+      .expect(200);
     const q = await request(app).get("/v1/pilot/queue").set("x-grader-token", TA).expect(200);
     expect(q.body.graderId).toBe("trainer_a");
     expect(q.body.items).toHaveLength(1);
     const text = JSON.stringify(q.body);
-    for (const leak of ["south_asian", "Tamil", "SA-001", "criteria", "band"]) expect(text).not.toContain(leak);
+    for (const leak of ["south_asian", "Tamil", "SA-001", "criteria", "band"])
+      expect(text).not.toContain(leak);
 
-    const audio = await request(app).get(`/v1/pilot/items/${body.id}/audio`).set("x-grader-token", TA).expect(200);
+    const audio = await request(app)
+      .get(`/v1/pilot/items/${body.id}/audio`)
+      .set("x-grader-token", TA)
+      .expect(200);
     expect(audio.headers["cache-control"]).toBe("no-store");
     expect(audio.headers["content-type"]).toContain("audio/wav");
 
@@ -105,12 +121,19 @@ describe("pilot API", () => {
     expect((await request(app).get("/v1/pilot/queue").set("x-grader-token", TA)).body.items).toHaveLength(0);
     expect((await request(app).get("/v1/pilot/queue").set("x-grader-token", TB)).body.items).toHaveLength(1);
     const labels = await c.store.labelsFor(body.id);
-    expect(labels[0]).toMatchObject({ graderId: "trainer_a", blind: true, bands: { fc: 6, lr: 6.5, gra: 6, pron: 7 } });
+    expect(labels[0]).toMatchObject({
+      graderId: "trainer_a",
+      blind: true,
+      bands: { fc: 6, lr: 6.5, gra: 6, pron: 7 },
+    });
   });
 
   it("validates grades as half bands", async () => {
     const { body } = await upload();
-    const bad = await request(app).post(`/v1/pilot/items/${body.id}/labels`).set("x-grader-token", TA).send({ fc: 6.3, lr: 6, gra: 6, pron: 6 });
+    const bad = await request(app)
+      .post(`/v1/pilot/items/${body.id}/labels`)
+      .set("x-grader-token", TA)
+      .send({ fc: 6.3, lr: 6, gra: 6, pron: 6 });
     expect(bad.status).toBe(422);
     expect(bad.body.error).toMatchObject({ code: "invalid_label", retryable: false });
   });
@@ -118,16 +141,28 @@ describe("pilot API", () => {
   it("lets only the admin list, score and delete", async () => {
     const { body } = await upload();
     await request(app).get("/v1/pilot/items").set("x-grader-token", TA).expect(401);
-    const list = await request(app).get("/v1/pilot/items").set("authorization", `Bearer ${ADMIN}`).expect(200);
+    const list = await request(app)
+      .get("/v1/pilot/items")
+      .set("authorization", `Bearer ${ADMIN}`)
+      .expect(200);
     expect(list.body.items[0].id).toBe(body.id);
-    const s = await request(app).post(`/v1/pilot/items/${body.id}/score`).set("authorization", `Bearer ${ADMIN}`).expect(200);
+    const s = await request(app)
+      .post(`/v1/pilot/items/${body.id}/score`)
+      .set("authorization", `Bearer ${ADMIN}`)
+      .expect(200);
     expect(s.body.criteria.fc.band).toBe(6.5);
     expect(await c.store.scoresFor(s.body.engineVersion)).toHaveProperty("size", 1);
 
-    await request(app).delete(`/v1/pilot/items/${body.id}`).set("authorization", `Bearer ${ADMIN}`).expect(204);
+    await request(app)
+      .delete(`/v1/pilot/items/${body.id}`)
+      .set("authorization", `Bearer ${ADMIN}`)
+      .expect(204);
     expect(await c.store.getItem(body.id)).toBeNull();
     expect((await c.store.scoresFor(s.body.engineVersion)).size).toBe(0);
-    await request(app).delete(`/v1/pilot/items/${body.id}`).set("authorization", `Bearer ${ADMIN}`).expect(404);
+    await request(app)
+      .delete(`/v1/pilot/items/${body.id}`)
+      .set("authorization", `Bearer ${ADMIN}`)
+      .expect(404);
   });
 
   it("returns 502 with the failed step when scoring fails", async () => {
@@ -135,7 +170,9 @@ describe("pilot API", () => {
     const deps = fakeDeps({ steps: c.store });
     deps.stt.failTimes = 99;
     const c2 = buildContainer(c.env, { storage: c.storage, pipeline: async () => deps });
-    const res = await request(createApp(c2)).post(`/v1/pilot/items/${body.id}/score`).set("authorization", `Bearer ${ADMIN}`);
+    const res = await request(createApp(c2))
+      .post(`/v1/pilot/items/${body.id}/score`)
+      .set("authorization", `Bearer ${ADMIN}`);
     expect(res.status).toBe(502);
     expect(res.body).toMatchObject({ status: "failed", failure: { step: "transcribe" } });
   });
@@ -156,7 +193,11 @@ describe("pilot API", () => {
     const r404 = await request(app).get("/nope");
     expect(r404.status).toBe(404);
     expect(r404.body.error).toMatchObject({ code: "not_found", request_id: expect.any(String) });
-    const bad = await request(app).post("/v1/pilot/items/x/labels").set("x-grader-token", TA).set("content-type", "application/json").send("{oops");
+    const bad = await request(app)
+      .post("/v1/pilot/items/x/labels")
+      .set("x-grader-token", TA)
+      .set("content-type", "application/json")
+      .send("{oops");
     expect(bad.status).toBe(400);
     expect(bad.body.error.code).toBe("invalid_json");
   });
@@ -167,5 +208,33 @@ describe("pilot API", () => {
     expect(ok.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
     const other = await request(app).get("/healthz").set("origin", "https://evil.example");
     expect(other.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+});
+
+describe("audio playback from a storage provider with signed URLs", () => {
+  it("gives pages the signed URL as JSON and redirects other clients", async () => {
+    const { body } = await upload();
+    const item = (await c.store.getItem(body.id))!;
+    const signing = {
+      ...c.storage,
+      id: c.storage.id,
+      archiveFormat: c.storage.archiveFormat,
+      put: c.storage.put.bind(c.storage),
+      get: c.storage.get.bind(c.storage),
+      delete: c.storage.delete.bind(c.storage),
+      signedUrl: async () => `https://ik.example/${item.audio.key}?ik-s=sig`,
+    };
+    const signedApp = createApp(buildContainer(c.env, { storage: signing }));
+    const json = await request(signedApp)
+      .get(`/v1/pilot/items/${body.id}/audio`)
+      .set("x-grader-token", TA)
+      .set("accept", "application/json")
+      .expect(200);
+    expect(json.body.url).toMatch(/^https:\/\/ik\.example\/.+\?ik-s=sig$/);
+    const redirect = await request(signedApp)
+      .get(`/v1/pilot/items/${body.id}/audio`)
+      .set("x-grader-token", TA)
+      .expect(302);
+    expect(redirect.headers.location).toBe(json.body.url);
   });
 });

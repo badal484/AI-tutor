@@ -31,21 +31,44 @@ export async function normalizeAudio(
 
 const TO_WAV = ["-vn", "-ac", "1", "-ar", String(SCORING_SAMPLE_RATE), "-sample_fmt", "s16", "-f", "wav"];
 // AAC in an MP4 container, for storage providers that don't accept WAV (ImageKit lists m4a, not wav).
-const TO_M4A = ["-vn", "-ac", "1", "-ar", String(SCORING_SAMPLE_RATE), "-c:a", "aac", "-b:a", "96k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4"];
+const TO_M4A = [
+  "-vn",
+  "-ac",
+  "1",
+  "-ar",
+  String(SCORING_SAMPLE_RATE),
+  "-c:a",
+  "aac",
+  "-b:a",
+  "96k",
+  "-movflags",
+  "frag_keyframe+empty_moov",
+  "-f",
+  "mp4",
+];
 
 /** Encode a scoring WAV as m4a for archive storage. Decoding it back goes through normalizeAudio. */
 export function encodeM4a(wav: Buffer, ffmpegPath: string, timeoutMs = 60_000): Promise<Buffer> {
   return runFfmpeg(wav, ffmpegPath, timeoutMs, TO_M4A);
 }
 
-function runFfmpeg(input: Buffer, ffmpegPath: string, timeoutMs: number, output: string[] = TO_WAV): Promise<Buffer> {
+function runFfmpeg(
+  input: Buffer,
+  ffmpegPath: string,
+  timeoutMs: number,
+  output: string[] = TO_WAV,
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const args = ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", ...output, "pipe:1"];
     let child;
     try {
       child = spawn(ffmpegPath, args, { stdio: ["pipe", "pipe", "pipe"] });
     } catch (err) {
-      reject(new NonRetryableError(`Couldn't start ffmpeg (${(err as Error).message}); install it or set FFMPEG_PATH`));
+      reject(
+        new NonRetryableError(
+          `Couldn't start ffmpeg (${(err as Error).message}); install it or set FFMPEG_PATH`,
+        ),
+      );
       return;
     }
     const out: Buffer[] = [];
@@ -60,7 +83,12 @@ function runFfmpeg(input: Buffer, ffmpegPath: string, timeoutMs: number, output:
     child.on("close", (code) => {
       clearTimeout(timer);
       if (code === 0) resolve(Buffer.concat(out));
-      else reject(new NonRetryableError(`Audio could not be decoded: ${Buffer.concat(errOut).toString().trim().slice(0, 300)}`));
+      else
+        reject(
+          new NonRetryableError(
+            `Audio could not be decoded: ${Buffer.concat(errOut).toString().trim().slice(0, 300)}`,
+          ),
+        );
     });
     child.stdin.on("error", () => undefined); // ffmpeg may close stdin early on bad input
     child.stdin.end(input);

@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { ConfigError } from "../src/lib/errors.js";
 import { engineVersions, MemoryStepStore, scoreAnswer } from "../src/modules/assessment/pipeline.js";
-import { FakeEmbedder, FakeLlm, fakeDeps, makeTranscript, rubricOut, shiftModel, toneWav } from "./helpers.js";
+import {
+  FakeEmbedder,
+  FakeLlm,
+  fakeDeps,
+  makeTranscript,
+  rubricOut,
+  shiftModel,
+  toneWav,
+} from "./helpers.js";
 
-const input = { answerId: "a1", wav: toneWav(1), context: { part: 2 as const, question: "Describe a teacher." } };
+const input = {
+  answerId: "a1",
+  wav: toneWav(1),
+  context: { part: 2 as const, question: "Describe a teacher." },
+};
 
 describe("scoreAnswer", () => {
   it("runs the five steps and returns provisional bands with evidence", async () => {
@@ -54,12 +66,18 @@ describe("scoreAnswer", () => {
     const deps = fakeDeps();
     deps.stt.failTimes = 10;
     const s = await scoreAnswer(deps, input);
-    expect(s).toMatchObject({ status: "failed", failure: { step: "transcribe", message: "temporary outage" }, criteria: {} });
+    expect(s).toMatchObject({
+      status: "failed",
+      failure: { step: "transcribe", message: "temporary outage" },
+      criteria: {},
+    });
     expect(deps.stt.calls).toBe(4); // first try + 3 retries
   });
 
   it("fails at once with the setting's name when a key is missing", async () => {
-    const deps = fakeDeps({ rubricLlm: new FakeLlm("gemini", "x", [new ConfigError("GEMINI_API_KEY is not set")]) });
+    const deps = fakeDeps({
+      rubricLlm: new FakeLlm("gemini", "x", [new ConfigError("GEMINI_API_KEY is not set")]),
+    });
     const s = await scoreAnswer(deps, input);
     expect(s.status).toBe("failed");
     expect(s.failure).toEqual({ step: "rubric", message: "GEMINI_API_KEY is not set" });
@@ -85,7 +103,9 @@ describe("scoreAnswer", () => {
     });
     deps.stt.transcript = makeTranscript("I like football very much and I play it every weekend.");
     const s = await scoreAnswer(deps, input);
-    expect(s.flags).toEqual(expect.arrayContaining(["short_answer", "low_relevance", "rubric_fallback_used"]));
+    expect(s.flags).toEqual(
+      expect.arrayContaining(["short_answer", "low_relevance", "rubric_fallback_used"]),
+    );
   });
 
   it("never fails an answer because the relevance check is down", async () => {

@@ -14,17 +14,33 @@ export function item(over: Partial<PilotItem> = {}): PilotItem {
     question: "Describe a teacher who influenced you.",
     consent: { audio: true, research: true, version: "pilot-consent-2026-12", at: "2026-12-12T00:00:00Z" },
     source: "recorded",
-    audio: { provider: "local", key: `${id}.wav`, durationMs: 120_000, sampleRate: 16000, bytes: 1, originalContentType: "audio/webm" },
+    audio: {
+      provider: "local",
+      key: `${id}.wav`,
+      durationMs: 120_000,
+      sampleRate: 16000,
+      bytes: 1,
+      originalContentType: "audio/webm",
+    },
     ...over,
   };
 }
 
-export function label(itemId: string, graderId: string, b: number | Record<Criterion, number>, blind = true): HumanLabel {
+export function label(
+  itemId: string,
+  graderId: string,
+  b: number | Record<Criterion, number>,
+  blind = true,
+): HumanLabel {
   const bands = typeof b === "number" ? { fc: b, lr: b, gra: b, pron: b } : b;
   return { itemId, graderId, bands, blind, createdAt: "2026-12-12T00:00:00Z" };
 }
 
-export function score(answerId: string, b: number | Record<Criterion, number>, flags: string[] = []): AnswerScore {
+export function score(
+  answerId: string,
+  b: number | Record<Criterion, number>,
+  flags: string[] = [],
+): AnswerScore {
   const bands = typeof b === "number" ? { fc: b, lr: b, gra: b, pron: b } : b;
   return {
     answerId,
@@ -32,7 +48,18 @@ export function score(answerId: string, b: number | Record<Criterion, number>, f
     durationS: 120,
     status: "done",
     criteria: Object.fromEntries(
-      CRITERIA.map((c) => [c, { criterion: c, raw: bands[c], band: bands[c], ciLow: bands[c] - 0.5, ciHigh: bands[c] + 0.5, calibrated: true, evidence: [] }]),
+      CRITERIA.map((c) => [
+        c,
+        {
+          criterion: c,
+          raw: bands[c],
+          band: bands[c],
+          ciLow: bands[c] - 0.5,
+          ciHigh: bands[c] + 0.5,
+          calibrated: true,
+          evidence: [],
+        },
+      ]),
     ),
     flags,
     createdAt: "2026-12-12T00:00:00Z",

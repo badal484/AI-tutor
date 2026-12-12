@@ -75,7 +75,12 @@ export interface EngineVersions {
  * transcript, Azure result and rubric output instead of paying for them again. The LLD keys steps by
  * the whole engine version; this keeps that guarantee (a key changes whenever an input to it changes).
  */
-export function engineVersions(deps: Pick<PipelineDeps, "stt" | "pron" | "rubricLlm" | "rubricPrompt" | "calibration" | "lexicon" | "embedder">): EngineVersions {
+export function engineVersions(
+  deps: Pick<
+    PipelineDeps,
+    "stt" | "pron" | "rubricLlm" | "rubricPrompt" | "calibration" | "lexicon" | "embedder"
+  >,
+): EngineVersions {
   const stt = deps.stt.id;
   const pron = `${stt}+${deps.pron.id}`;
   const lex = deps.lexicon ? `lex${deps.lexicon.size}` : "nolex";
