@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { ProgressPoint } from "../types.js";
+import type { ProgressPoint } from "@ai-tutor/core";
 import { formatBand, formatDate, Show, useApi, useAsync } from "../state.js";
 
 const W = 640;

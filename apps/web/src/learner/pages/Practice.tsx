@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
-import { ApiFailure } from "../../api.js";
-import { MODES, type Mode } from "../types.js";
+import { ApiFailure, isMode, PRACTICE_CHOICES as CHOICES, START_PROBLEMS, type Mode } from "@ai-tutor/core";
 import { Show, useApi, useAsync } from "../state.js";
-
-const isMode = (v: string | null): v is Mode => !!v && (MODES as readonly string[]).includes(v);
-const CHOICES: Mode[] = ["ielts_coach", "ielts_mock", "interview", "everyday"];
 
 export function Practice() {
   const { t } = useTranslation();
@@ -102,7 +98,7 @@ export function Practice() {
             {t("practice.noMocks")}
           </p>
         )}
-        {problem && !["session_active", "minutes_exhausted", "mock_limit"].includes(problem.code) && (
+        {problem && !(START_PROBLEMS as readonly string[]).includes(problem.code) && (
           <p className="error" role="alert">
             {problem.message}
           </p>

@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "AI English speaking tutor: IELTS speaking assessment pipeline, evaluation harness and pilot tools",
+  "description": "AI English speaking tutor: API, live voice agent, web and mobile apps",
   "workspaces": [
-    "apps/*"
+    "apps/api",
+    "apps/agent",
+    "apps/web",
+    "packages/*"
   ],
   "engines": {
     "node": ">=22"

@@ -4,7 +4,7 @@ import type { AuthClient, AuthUser } from "./auth.js";
 import { LearnerApi } from "./client.js";
 import { LearnerApp } from "./LearnerApp.js";
 import type { LiveHandlers, LiveTransport } from "./live.js";
-import type { Me } from "./types.js";
+import type { Me } from "@ai-tutor/core";
 
 export interface Call {
   method: string;

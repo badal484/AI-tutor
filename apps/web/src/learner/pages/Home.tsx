@@ -1,10 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import type { Goal, Mode } from "../types.js";
+import { modeForGoal } from "@ai-tutor/core";
 import { formatBand, formatDate, minutes, Show, useApi, useAsync } from "../state.js";
-
-export const modeForGoal = (g: Goal | null): Mode =>
-  g === "interview" ? "interview" : g === "everyday" ? "everyday" : "ielts_coach";
 
 export function Home() {
   const { t } = useTranslation();

@@ -1,10 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth.js";
-import type { ConsentKind } from "../types.js";
+import { ACCOUNT_CONSENTS, DAILY_MINUTES, EXPORT_POLL_MS, type ConsentKind } from "@ai-tutor/core";
 import { formatDate, minutes, useApi, useMe } from "../state.js";
-
-export const EXPORT_POLL_MS = 4000;
 
 export function Account() {
   const { t } = useTranslation();
@@ -88,7 +86,7 @@ export function Account() {
           <label>
             {t("onboarding.dailyMinutes")}
             <select value={daily} onChange={(e) => setDaily(e.target.value)}>
-              {[5, 10, 15, 20, 30].map((m) => (
+              {DAILY_MINUTES.map((m) => (
                 <option key={m} value={m}>
                   {m}
                 </option>
@@ -101,13 +99,7 @@ export function Account() {
       </section>
       <section className="card">
         <h2>{t("account.privacy")}</h2>
-        {(
-          [
-            ["audio_storage", "account.consentAudio"],
-            ["model_improvement", "account.consentImprove"],
-            ["marketing", "account.consentMarketing"],
-          ] as const
-        ).map(([kind, label]) => (
+        {ACCOUNT_CONSENTS.map(([kind, label]) => (
           <label key={kind} className="check">
             <input
               type="checkbox"
