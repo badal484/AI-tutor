@@ -1,0 +1,23 @@
+{
+  "name": "ai-tutor",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AI English speaking tutor: IELTS speaking assessment pipeline, evaluation harness and pilot tools",
+  "workspaces": ["apps/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "npm run dev -w @ai-tutor/api",
+    "dev:web": "npm run dev -w @ai-tutor/web",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "score": "npm run score -w @ai-tutor/api --",
+    "eval": "npm run eval -w @ai-tutor/api --",
+    "calibrate": "npm run calibrate -w @ai-tutor/api --",
+    "import-grades": "npm run import-grades -w @ai-tutor/api --",
+    "import-answers": "npm run import-answers -w @ai-tutor/api --"
+  }
+}

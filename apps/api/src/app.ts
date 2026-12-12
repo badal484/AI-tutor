@@ -1,0 +1,164 @@
+import { randomUUID } from "node:crypto";
+import express, { type NextFunction, type Request, type Response } from "express";
+import multer from "multer";
+import { pinoHttp } from "pino-http";
+import { ZodError } from "zod";
+import type { Container } from "./container.js";
+import { makeAuth } from "./http/auth.js";
+import { ApiError } from "./lib/errors.js";
+import { logger } from "./lib/logger.js";
+import { PILOT_QUESTIONS } from "./modules/pilot/questions.js";
+import { ACCENT_GROUPS, NewItemSchema, PILOT_CONSENT_VERSION } from "./modules/pilot/types.js";
+
+type Handler = (req: Request, res: Response) => Promise<void>;
+const route =
+  (fn: Handler) =>
+  (req: Request, res: Response, next: NextFunction): void => {
+    fn(req, res).catch(next);
+  };
+
+export function createApp(c: Container): express.Express {
+  const app = express();
+  const auth = makeAuth(c.env);
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: c.env.MAX_UPLOAD_MB * 1024 * 1024, files: 1, fields: 20 },
+  });
+
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
+  app.use((req, res, next) => {
+    const id = req.header("x-request-id") ?? randomUUID();
+    res.locals.requestId = id;
+    res.setHeader("x-request-id", id);
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("referrer-policy", "no-referrer");
+    next();
+  });
+  app.use(pinoHttp({ logger, genReqId: (_req, res) => res.locals.requestId as string }));
+  app.use((req, res, next) => {
+    const origin = req.header("origin");
+    const allowed = c.env.CORS_ORIGIN.split(",").map((s) => s.trim());
+    if (origin && allowed.includes(origin)) {
+      res.setHeader("access-control-allow-origin", origin);
+      res.setHeader("vary", "Origin");
+      res.setHeader("access-control-allow-headers", "authorization, content-type, idempotency-key, x-grader-token, x-recorder-token");
+      res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
+    }
+    if (req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+  app.use(express.json({ limit: "100kb" }));
+
+  app.get("/healthz", (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  /** What the recording page needs: consent version, accent groups and the question bank. */
+  app.get("/v1/pilot/config", (_req, res) => {
+    res.json({ consentVersion: PILOT_CONSENT_VERSION, accentGroups: ACCENT_GROUPS, questions: PILOT_QUESTIONS });
+  });
+
+  app.post(
+    "/v1/pilot/items",
+    auth("recorder", "admin"),
+    upload.single("audio"),
+    route(async (req, res) => {
+      if (!req.file) throw new ApiError(422, "audio_missing", "Attach the recording as the 'audio' field");
+      const meta = NewItemSchema.parse(req.body);
+      const file = req.file;
+      const item = await c.store.idempotent("pilot-item", req.header("idempotency-key"), () =>
+        c.pilot.createItem(meta, file.buffer, file.mimetype),
+      );
+      res.status(201).json({ id: item.id, durationMs: item.audio.durationMs });
+    }),
+  );
+
+  app.get(
+    "/v1/pilot/items",
+    auth("admin"),
+    route(async (_req, res) => {
+      const items = await c.store.listItems();
+      const withCounts = await Promise.all(
+        items.map(async (i) => ({ ...i, labels: (await c.store.labelsFor(i.id)).map((l) => l.graderId) })),
+      );
+      res.json({ items: withCounts });
+    }),
+  );
+
+  app.get(
+    "/v1/pilot/queue",
+    auth("grader"),
+    route(async (req, res) => {
+      res.json({ graderId: req.principal!.graderId, items: await c.pilot.gradingQueue(req.principal!.graderId!) });
+    }),
+  );
+
+  app.get(
+    "/v1/pilot/items/:id/audio",
+    auth("grader", "admin"),
+    route(async (req, res) => {
+      const item = await c.store.getItem(String(req.params.id));
+      if (!item) throw new ApiError(404, "not_found", "No such item");
+      const out = await c.pilot.playback(item);
+      res.setHeader("cache-control", "no-store");
+      if ("url" in out) res.redirect(302, out.url);
+      else res.type(out.contentType).send(out.bytes);
+    }),
+  );
+
+  app.post(
+    "/v1/pilot/items/:id/labels",
+    auth("grader"),
+    route(async (req, res) => {
+      const label = await c.pilot.saveLabel(String(req.params.id), req.principal!.graderId!, req.body);
+      res.status(201).json(label);
+    }),
+  );
+
+  app.post(
+    "/v1/pilot/items/:id/score",
+    auth("admin"),
+    route(async (req, res) => {
+      const score = await c.pilot.scoreItem(String(req.params.id), { force: req.query.force === "true" });
+      res.status(score.status === "done" ? 200 : 502).json(score);
+    }),
+  );
+
+  app.delete(
+    "/v1/pilot/items/:id",
+    auth("admin"),
+    route(async (req, res) => {
+      const ok = await c.pilot.deleteItem(String(req.params.id));
+      if (!ok) throw new ApiError(404, "not_found", "No such item");
+      res.status(204).end();
+    }),
+  );
+
+  app.use((_req, _res, next) => next(new ApiError(404, "not_found", "No such route")));
+
+  // One error envelope for every failure (LLD API conventions).
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    const requestId = res.locals.requestId as string;
+    let e: ApiError;
+    if (err instanceof ApiError) e = err;
+    else if (err instanceof ZodError) {
+      e = new ApiError(422, "invalid_request", err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+    } else if (err instanceof multer.MulterError) {
+      e = new ApiError(err.code === "LIMIT_FILE_SIZE" ? 413 : 400, "upload_rejected", err.message);
+    } else if ((err as { type?: string }).type === "entity.parse.failed") {
+      e = new ApiError(400, "invalid_json", "Request body is not valid JSON");
+    } else {
+      req.log?.error({ err }, "unhandled error");
+      e = new ApiError(500, "internal", "Something went wrong", true);
+    }
+    res.status(e.status).json({
+      error: { code: e.code, message: e.message, retryable: e.retryable, request_id: requestId, ...(e.details ?? {}) },
+    });
+  });
+
+  return app;
+}
