@@ -3,6 +3,8 @@ import { newId } from "../lib/ids.js";
 
 /** Every event the outbox carries (LLD event catalogue). */
 export type EventName =
+  | "session.started"
+  | "correction.feedback"
   | "turn.completed"
   | "session.ended"
   | "assessment.disputed"
@@ -25,6 +27,8 @@ export interface OutboxRow {
   payload: Record<string, unknown>;
   available_at: Date;
   attempts: number;
+  /** When the change happened; product events carry it, so a retried row keeps its time. */
+  created_at?: Date;
 }
 
 /**

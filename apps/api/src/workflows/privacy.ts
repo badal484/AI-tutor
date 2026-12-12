@@ -104,6 +104,7 @@ export function privacyWorkflows(d: WorkflowDeps): WorkflowDef<JobInput>[] {
       for (const e of exports) await d.storage.delete({ key: e.object_key, fileId: e.file_id ?? undefined });
       // LLM traces are tagged with the same short hash the logs use, never the raw id.
       const traces = d.traces ? await d.traces.deleteUser(shortHash(userId)) : 0;
+      await d.events?.deleteUser(userId);
 
       const { rows: tables } = await d.db.query<{ table_name: string }>(
         `select c.table_name from information_schema.columns c

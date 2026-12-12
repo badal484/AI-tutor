@@ -1,6 +1,7 @@
 import type { Db } from "../db/db.js";
 import { logger } from "../lib/logger.js";
 import { reportError } from "./errors.js";
+import { noEvents, productEventFor, type ProductEvents } from "./analytics.js";
 import type { JobQueue } from "./jobs.js";
 import { outboxAlerts } from "./metrics.js";
 import type { EventName, OutboxRow } from "./outbox.js";
@@ -23,17 +24,18 @@ export class OutboxDispatcher {
     private readonly queue: JobQueue,
     private readonly routes: EventRoutes,
     private readonly now: () => Date = () => new Date(),
+    private readonly events: ProductEvents = noEvents,
   ) {}
 
   /** The same dispatcher sending to another queue (the worker swaps in Hatchet). */
   withQueue(queue: JobQueue): OutboxDispatcher {
-    return new OutboxDispatcher(this.db, queue, this.routes, this.now);
+    return new OutboxDispatcher(this.db, queue, this.routes, this.now, this.events);
   }
 
   async tick(limit = 50): Promise<number> {
     return this.db.tx(async (q) => {
       const { rows } = await q.query<OutboxRow>(
-        `select id, event, aggregate_id, payload, available_at, attempts from outbox
+        `select id, event, aggregate_id, payload, available_at, attempts, created_at from outbox
          where dispatched_at is null and available_at <= $1
          order by available_at limit $2 for update skip locked`,
         [this.now(), limit],
@@ -46,6 +48,9 @@ export class OutboxDispatcher {
             row.id,
             this.now(),
           ]);
+          // Product events ride on the same rows; the row id dedupes a row that is sent twice.
+          const ev = productEventFor(row);
+          if (ev) this.events.capture({ ...ev, at: new Date(row.created_at ?? row.available_at) });
         } catch (err) {
           const attempts = row.attempts + 1;
           const backoffS = Math.min(300, 5 * 2 ** Math.min(attempts, 6));

@@ -16,6 +16,7 @@ export default defineConfig({
       OTLP_TRACES_URL: "",
       LANGFUSE_PUBLIC_KEY: "",
       LANGFUSE_SECRET_KEY: "",
+      POSTHOG_API_KEY: "",
     },
   },
 });

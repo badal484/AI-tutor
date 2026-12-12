@@ -229,6 +229,14 @@ export class SessionsService {
           now,
         ],
       );
+      // For product analytics only: no workflow listens to it.
+      await emit(q, "session.started", id, {
+        session_id: id,
+        user_id: userId,
+        mode: input.mode,
+        release_variant: runtime.release_variant,
+        device: input.device ?? null,
+      });
       return { row, remaining: bal.remainingSeconds, plan };
     });
 
