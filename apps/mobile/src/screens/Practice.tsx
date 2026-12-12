@@ -2,9 +2,10 @@ import { ApiFailure, isMode, PRACTICE_CHOICES, START_PROBLEMS, type Mode } from 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
+import { MODE_ICON } from "./Home";
 import type { TabProps } from "../navigation";
 import { Show, useApi, useAsync } from "../state";
-import { Button, Card, ErrorText, H1, H2, Muted, P, Screen, styles } from "../ui";
+import { Button, Card, colors, ErrorText, H2, Icon, Muted, P, PageHead, Screen, styles, Tile } from "../ui";
 
 export function Practice({ navigation, route }: TabProps<"Practice">) {
   const { t } = useTranslation();
@@ -40,40 +41,97 @@ export function Practice({ navigation, route }: TabProps<"Practice">) {
   };
 
   return (
-    <Screen>
-      <H1>{t("practice.title")}</H1>
+    <Screen top>
+      <PageHead
+        title={t("practice.title")}
+        {...(mode !== "placement" ? { sub: t("practice.choose") } : {})}
+      />
       {mode !== "placement" && (
         <View accessibilityRole="radiogroup" accessibilityLabel={t("practice.choose")} style={styles.gap}>
-          {PRACTICE_CHOICES.map((m) => (
-            <Pressable
-              key={m}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: m === mode }}
-              onPress={() => navigation.setParams({ mode: m })}
-              style={[styles.option, m === mode && styles.optionSelected]}
-            >
-              <Text style={styles.h2}>{t(`modes.${m}`)}</Text>
-              <Text style={styles.muted}>{t(`modeHelp.${m}`)}</Text>
-            </Pressable>
-          ))}
+          {PRACTICE_CHOICES.map((m) => {
+            const on = m === mode;
+            return (
+              <Pressable
+                key={m}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                onPress={() => navigation.setParams({ mode: m })}
+                style={[
+                  styles.card,
+                  styles.listRow,
+                  { padding: 14 },
+                  on && styles.optionSelected,
+                  on && { borderWidth: 1.5 },
+                ]}
+              >
+                <Tile icon={MODE_ICON[m]} tone={on ? "brand" : "muted"} />
+                <View style={[styles.grow, { gap: 2 }]}>
+                  <Text style={[styles.h2, { fontSize: 16 }]}>{t(`modes.${m}`)}</Text>
+                  <Text style={styles.muted}>{t(`modeHelp.${m}`)}</Text>
+                </View>
+                <View
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    borderWidth: 2,
+                    borderColor: on ? colors.primary : colors.border,
+                    backgroundColor: on ? colors.primary : "transparent",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {on && <Icon name="check" size={13} color="#ffffff" strokeWidth={3} />}
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
       )}
       <Card>
-        <H2>{t(`modes.${mode}`)}</H2>
+        <View style={styles.listRow}>
+          <Tile icon={MODE_ICON[mode]} />
+          <View style={styles.grow}>
+            <Muted>{t("practice.lessonPlan")}</Muted>
+            <H2>{t(`modes.${mode}`)}</H2>
+          </View>
+        </View>
         <Show a={preview}>
           {(p) => (
             <>
-              {p.intro_line && <P>{p.intro_line}</P>}
-              <P>{t("practice.plan", { minutes: p.minutes, questions: p.questions })}</P>
+              {p.intro_line && (
+                <View style={quote}>
+                  <P style={{ fontStyle: "italic" }}>{p.intro_line}</P>
+                </View>
+              )}
+              <View style={[styles.row, { flexWrap: "nowrap", gap: 10 }]}>
+                <PlanStat value={p.minutes} label={t("practice.statMinutes")} />
+                <PlanStat value={p.questions} label={t("practice.statQuestions")} />
+                <PlanStat value={p.reviews} label={t("practice.statReviews")} />
+              </View>
+              <Muted>{t("practice.plan", { minutes: p.minutes, questions: p.questions })}</Muted>
               {p.reviews > 0 && <P>{t("practice.reviews", { count: p.reviews })}</P>}
-              {p.objectives.map((o) => (
-                <P key={o}>• {o}</P>
-              ))}
+              {p.objectives.length > 0 && (
+                <View style={styles.gap}>
+                  <Text style={styles.label}>{t("practice.objectives")}</Text>
+                  {p.objectives.map((o) => (
+                    <View key={o} style={[styles.listRow, { alignItems: "flex-start", gap: 10 }]}>
+                      <View style={tick}>
+                        <Icon name="check" size={12} color={colors.success} strokeWidth={3} />
+                      </View>
+                      <P style={styles.grow}>{o}</P>
+                    </View>
+                  ))}
+                </View>
+              )}
             </>
           )}
         </Show>
-        <Muted>{t("practice.micNote")}</Muted>
-        <Button title={t("practice.start")} disabled={busy} onPress={() => void start()} />
+        <View style={[styles.listRow, { gap: 8 }]}>
+          <Icon name="mic" size={16} color={colors.muted} />
+          <Muted style={styles.grow}>{t("practice.micNote")}</Muted>
+        </View>
+        <Button title={t("practice.start")} icon="play" large disabled={busy} onPress={() => void start()} />
         {problem?.code === "session_active" && (
           <>
             <ErrorText>{t("practice.sessionOpen")}</ErrorText>
@@ -94,3 +152,23 @@ export function Practice({ navigation, route }: TabProps<"Practice">) {
     </Screen>
   );
 }
+
+function PlanStat({ value, label }: { value: number; label: string }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surface2, borderRadius: 14, padding: 12, gap: 2 }}>
+      <Text style={{ fontSize: 22, fontWeight: "800", color: colors.text }}>{value}</Text>
+      <Text style={styles.muted}>{label}</Text>
+    </View>
+  );
+}
+
+const quote = { borderLeftWidth: 3, borderLeftColor: colors.primary, paddingLeft: 12 };
+const tick = {
+  width: 20,
+  height: 20,
+  borderRadius: 10,
+  marginTop: 2,
+  backgroundColor: colors.successSoft,
+  alignItems: "center" as const,
+  justifyContent: "center" as const,
+};

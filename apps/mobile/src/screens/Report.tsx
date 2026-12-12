@@ -13,7 +13,27 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import type { RootProps } from "../navigation";
 import { ErrorNote, Loading, Show, useApi, useAsync, useServices } from "../state";
-import { Button, Card, ErrorText, Field, H1, H2, Muted, Options, P, Screen, styles } from "../ui";
+import {
+  Button,
+  Card,
+  colors,
+  CRITERION_COLOR,
+  CriteriaBars,
+  Divider,
+  ErrorText,
+  Field,
+  H2,
+  Icon,
+  Muted,
+  Options,
+  P,
+  PageHead,
+  Pill,
+  Screen,
+  styles,
+  Tile,
+} from "../ui";
+import { BandRing, MODE_ICON } from "./Home";
 
 export function Report({ route }: RootProps<"Report">) {
   const { t } = useTranslation();
@@ -38,9 +58,10 @@ export function Report({ route }: RootProps<"Report">) {
   if (r.data.pending || !r.data.report)
     return (
       <Screen>
-        <Card>
+        <Card style={{ alignItems: "center", paddingVertical: 32 }}>
+          <Tile icon="sparkle" size={56} />
           <H2>{t("report.title")}</H2>
-          <P>{t("report.pending")}</P>
+          <P style={{ textAlign: "center" }}>{t("report.pending")}</P>
         </Card>
       </Screen>
     );
@@ -59,49 +80,64 @@ function ReportView({ sessionId, report }: { sessionId: string; report: ReportBo
   const label = overallLabel(o, formatBand);
   return (
     <Screen>
-      <H1>{t(`modes.${report.mode}`)}</H1>
+      <View style={styles.listRow}>
+        <Tile icon={MODE_ICON[report.mode]} />
+        <View style={styles.grow}>
+          <PageHead title={t(`modes.${report.mode}`)} />
+        </View>
+      </View>
       {report.mode === "placement" && (
         <Show a={placement}>
           {(p) =>
-            p.placement?.cefr ? <P>{t("report.placementResult", { cefr: p.placement.cefr })}</P> : null
+            p.placement?.cefr ? (
+              <Card style={{ backgroundColor: colors.primarySoft }}>
+                <P>{t("report.placementResult", { cefr: p.placement.cefr })}</P>
+              </Card>
+            ) : null
           }
         </Show>
       )}
-      <Card>
-        <H2>{t("report.overall")}</H2>
-        <Text style={styles.band}>
-          {label?.kind === "band"
-            ? label.text
-            : label?.kind === "range"
-              ? t("report.range", { low: label.low, high: label.high })
-              : "–"}
-        </Text>
-        {o.band === null && (o.why_range_only?.length ?? 0) > 0 && (
-          <>
-            <Button kind="link" title={t("report.whyRange")} onPress={() => setWhy(!why)} />
-            {why && o.why_range_only!.map((w) => <Muted key={w}>• {w}</Muted>)}
-          </>
-        )}
-        {CRITERIA.filter((c) => report.criteria[c]).map((c) => (
-          <View key={c} style={[styles.row, { justifyContent: "space-between" }]}>
-            <P>{t(`report.criteria.${c}`)}</P>
-            <P>{formatBand(report.criteria[c]!.band)}</P>
+      <Card style={{ gap: 16 }}>
+        <View style={[styles.listRow, { gap: 18 }]}>
+          <BandRing overall={o} size={112} />
+          <View style={[styles.grow, { gap: 4 }]}>
+            <Text style={styles.eyebrow}>{t("report.overall")}</Text>
+            <Text style={[styles.h2, { fontSize: 20 }]} accessibilityRole="header">
+              {label?.kind === "band"
+                ? label.text
+                : label?.kind === "range"
+                  ? t("report.range", { low: label.low, high: label.high })
+                  : "–"}
+            </Text>
+            <Muted>{t("report.outOf")}</Muted>
           </View>
-        ))}
+        </View>
+        {o.band === null && (o.why_range_only?.length ?? 0) > 0 && (
+          <View style={styles.gap}>
+            <Button kind="link" icon="sparkle" title={t("report.whyRange")} onPress={() => setWhy(!why)} />
+            {why && o.why_range_only!.map((w) => <Muted key={w}>• {w}</Muted>)}
+          </View>
+        )}
+        <Divider />
+        <CriteriaBars
+          bands={Object.fromEntries(
+            CRITERIA.filter((c) => report.criteria[c]).map((c) => [c, report.criteria[c]!.band]),
+          )}
+        />
         {report.unscored_answers > 0 && (
           <Muted>{t("report.unscored", { count: report.unscored_answers })}</Muted>
         )}
         {report.failed_answers > 0 && <Muted>{t("report.failed", { count: report.failed_answers })}</Muted>}
       </Card>
       <H2>{t("report.answers")}</H2>
-      {report.answers.map((a) => (
-        <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} />
+      {report.answers.map((a, i) => (
+        <AnswerCard key={a.turn_id} sessionId={sessionId} a={a} n={i + 1} />
       ))}
     </Screen>
   );
 }
 
-function AnswerCard({ sessionId, a }: { sessionId: string; a: ReportAnswer }) {
+function AnswerCard({ sessionId, a, n }: { sessionId: string; a: ReportAnswer; n: number }) {
   const { t } = useTranslation();
   const api = useApi();
   const { openUrl } = useServices();
@@ -146,39 +182,77 @@ function AnswerCard({ sessionId, a }: { sessionId: string; a: ReportAnswer }) {
 
   return (
     <Card>
-      {a.question && (
-        <Muted>
-          {t("report.question")}: {a.question}
-        </Muted>
-      )}
-      <P>{a.transcript}</P>
-      {a.bands && (
-        <Muted>
-          {CRITERIA.filter((c) => a.bands![c] !== undefined && a.bands![c] !== null)
-            .map((c) => `${t(`report.criteria.${c}`)} ${formatBand(a.bands![c])}`)
-            .join(" · ")}
-        </Muted>
-      )}
-      <Button kind="secondary" title={t("report.play")} onPress={() => void play()} />
+      <View style={styles.between}>
+        <View style={styles.row}>
+          <Pill>{t("report.answerN", { n })}</Pill>
+          {a.part && <Pill tone="muted">{t("report.part", { part: a.part })}</Pill>}
+        </View>
+        <Button kind="chip" icon="play" title={t("report.play")} onPress={() => void play()} />
+      </View>
       {audioNote && <Muted>{audioNote}</Muted>}
-      <H2>{t("report.corrections")}</H2>
+      {a.question && (
+        <Text style={[styles.h2, { fontSize: 16 }]}>
+          {t("report.question")}: {a.question}
+        </Text>
+      )}
+      <View style={{ backgroundColor: colors.surface2, borderRadius: 14, padding: 14 }}>
+        <P>{a.transcript}</P>
+      </View>
+      {a.bands && (
+        <View style={styles.row}>
+          {CRITERIA.filter((c) => a.bands![c] !== undefined && a.bands![c] !== null).map((c) => (
+            <View key={c} style={[styles.pill, { backgroundColor: colors.surface2, gap: 6 }]}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: CRITERION_COLOR[c] }} />
+              <Text style={[styles.pillText, { color: colors.ink2 }]}>
+                {t(`report.criteria.${c}`)} {formatBand(a.bands![c])}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <Divider />
+      <Text style={styles.eyebrow}>{t("report.corrections")}</Text>
       {errors.length === 0 ? (
-        <Muted>{t("report.noCorrections")}</Muted>
+        <View style={styles.listRow}>
+          <Icon name="check" size={16} color={colors.success} strokeWidth={2.4} />
+          <Muted>{t("report.noCorrections")}</Muted>
+        </View>
       ) : (
         errors.map(({ c, i }) => (
-          <View key={i} style={styles.gap}>
-            <P>
-              <Text style={{ textDecorationLine: "line-through" }}>{c.quote}</Text> ·{" "}
-              {t("report.better", { fix: c.fix })} <Text style={styles.muted}>({c.category})</Text>
-            </P>
-            {feedback[i] === undefined ? (
-              <View style={styles.row}>
-                <Button kind="link" title={t("report.helpful")} onPress={() => void rate(i, true)} />
-                <Button kind="link" title={t("report.notHelpful")} onPress={() => void rate(i, false)} />
-              </View>
-            ) : (
-              <Muted>{t("report.thanks")}</Muted>
-            )}
+          <View key={i} style={fix}>
+            <View style={{ gap: 4 }}>
+              <Text style={styles.muted}>{t("report.youSaid")}</Text>
+              <Text style={[styles.p, { color: colors.danger, textDecorationLine: "line-through" }]}>
+                {c.quote}
+              </Text>
+            </View>
+            <View style={{ gap: 4 }}>
+              <Text style={styles.muted}>{t("report.tryThis")}</Text>
+              <Text style={[styles.p, { color: colors.success, fontWeight: "700" }]}>
+                {t("report.better", { fix: c.fix })}
+              </Text>
+            </View>
+            <View style={styles.between}>
+              <Pill tone="muted">{c.category}</Pill>
+              {feedback[i] === undefined ? (
+                <View style={styles.row}>
+                  <Button
+                    kind="icon"
+                    icon="thumbUp"
+                    title={t("report.helpful")}
+                    onPress={() => void rate(i, true)}
+                  />
+                  <Button
+                    kind="icon"
+                    icon="thumbDown"
+                    title={t("report.notHelpful")}
+                    onPress={() => void rate(i, false)}
+                  />
+                </View>
+              ) : (
+                <Muted>{t("report.thanks")}</Muted>
+              )}
+            </View>
           </View>
         ))
       )}
@@ -200,14 +274,28 @@ function AnswerCard({ sessionId, a }: { sessionId: string; a: ReportAnswer }) {
             maxLength={1000}
             multiline
           />
-          <Button title={t("report.disputeSend")} onPress={() => void dispute()} />
+          <Button title={t("report.disputeSend")} icon="flag" onPress={() => void dispute()} />
         </>
       ) : (
         a.status === "done" && (
-          <Button kind="link" title={t("report.dispute")} onPress={() => setDisputing(true)} />
+          <Button
+            kind="link"
+            icon="flag"
+            color={colors.muted}
+            title={t("report.dispute")}
+            onPress={() => setDisputing(true)}
+          />
         )
       )}
       {error && <ErrorText>{error}</ErrorText>}
     </Card>
   );
 }
+
+const fix = {
+  borderWidth: 1,
+  borderColor: colors.border,
+  borderRadius: 16,
+  padding: 14,
+  gap: 10,
+};

@@ -2,7 +2,22 @@ import { AGE_BLOCK_MS, ApiFailure } from "@ai-tutor/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi, useAction, useMe, useServices } from "../state";
-import { Button, Card, ErrorText, Field, Muted, Notice, P, Screen, Toggle } from "../ui";
+import { Text, View } from "react-native";
+import {
+  Button,
+  Card,
+  colors,
+  Divider,
+  ErrorText,
+  Field,
+  Logo,
+  Muted,
+  P,
+  Screen,
+  styles,
+  Tile,
+  Toggle,
+} from "../ui";
 
 /** A short-lived flag on this phone only; nothing about a blocked sign-up is kept on the server. */
 export const BLOCK_KEY = "tutor.age_block_until";
@@ -28,8 +43,9 @@ export function Welcome() {
   if (blocked)
     return (
       <Screen>
-        <Card>
-          <P>{t("welcome.underAge")}</P>
+        <Card style={{ alignItems: "center" }}>
+          <Tile icon="lock" tone="muted" size={56} />
+          <P style={{ textAlign: "center" }}>{t("welcome.underAge")}</P>
           <Muted>{t("welcome.blocked")}</Muted>
         </Card>
       </Screen>
@@ -63,8 +79,14 @@ export function Welcome() {
   const yearOk = me.adult_confirmed || /^\d{4}$/.test(year);
   return (
     <Screen>
+      <View style={{ alignItems: "center", gap: 10, paddingVertical: 8 }}>
+        <Logo size={56} />
+      </View>
+      <Card style={[styles.listRow, { alignItems: "flex-start", backgroundColor: colors.primarySoft }]}>
+        <Tile icon="shield" />
+        <Text style={[styles.p, styles.grow, { fontSize: 15 }]}>{t("welcome.aiNotice")}</Text>
+      </Card>
       <Card>
-        <Notice>{t("welcome.aiNotice")}</Notice>
         {!me.adult_confirmed && (
           <Field
             label={t("welcome.birthYear")}
@@ -74,10 +96,17 @@ export function Welcome() {
             maxLength={4}
           />
         )}
+        <Divider />
         <Toggle label={t("welcome.terms")} value={terms} onChange={setTerms} />
         <Toggle label={t("welcome.audio")} value={audio} onChange={setAudio} />
         <Toggle label={t("welcome.improve")} value={improve} onChange={setImprove} />
-        <Button title={t("welcome.continue")} disabled={busy || !terms || !yearOk} onPress={submit} />
+        <Button
+          large
+          iconRight="arrowRight"
+          title={t("welcome.continue")}
+          disabled={busy || !terms || !yearOk}
+          onPress={submit}
+        />
         {error && <ErrorText>{error}</ErrorText>}
       </Card>
     </Screen>

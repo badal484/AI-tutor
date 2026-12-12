@@ -1,70 +1,170 @@
-import { formatBand, formatDate, minutes, modeForGoal, overallLabel } from "@ai-tutor/core";
+import {
+  formatBand,
+  formatDate,
+  minutes,
+  modeForGoal,
+  overallLabel,
+  type Mode,
+  type Overall,
+} from "@ai-tutor/core";
 import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
 import type { TabProps } from "../navigation";
 import { Show, useApi, useAsync } from "../state";
-import { Button, Card, H1, H2, Muted, P, Screen, styles } from "../ui";
-import { View } from "react-native";
+import {
+  Button,
+  Card,
+  CardHead,
+  colors,
+  Eyebrow,
+  Gradient,
+  H1,
+  Icon,
+  Muted,
+  P,
+  Pill,
+  Ring,
+  Screen,
+  styles,
+  Tile,
+  type IconName,
+  type Tone,
+} from "../ui";
+
+const DAY_MS = 86_400_000;
+
+export const MODE_ICON: Record<Mode, IconName> = {
+  ielts_coach: "book",
+  ielts_mock: "stopwatch",
+  interview: "briefcase",
+  everyday: "chat",
+  placement: "compass",
+};
 
 export function Home({ navigation }: TabProps<"Home">) {
   const { t } = useTranslation();
   const api = useApi();
   const home = useAsync(() => api.home(), []);
   return (
-    <Screen>
+    <Screen top>
       <Show a={home}>
         {(h) => {
           const mode = h.me.profile.cefr ? modeForGoal(h.me.profile.goal) : "placement";
-          const last = h.last_report ? overallLabel(h.last_report.overall, formatBand) : null;
+          const left = minutes(h.me.minutes.remaining_seconds);
+          const examDays = h.me.profile.exam_date
+            ? Math.ceil((Date.parse(h.me.profile.exam_date) - Date.parse(h.now)) / DAY_MS)
+            : null;
           return (
             <>
-              <H1>
-                {h.me.display_name ? t("home.hello", { name: h.me.display_name }) : t("home.helloNoName")}
-              </H1>
-              <View style={styles.gap}>
-                <Muted>{t("home.minutesLeft", { minutes: minutes(h.me.minutes.remaining_seconds) })}</Muted>
-                <Muted>
-                  {h.streak_days > 0 ? t("home.streak", { count: h.streak_days }) : t("home.noStreak")}
-                </Muted>
-                {h.due_reviews > 0 && <Muted>{t("home.dueReviews", { count: h.due_reviews })}</Muted>}
+              <View style={styles.between}>
+                <View style={[styles.grow, { gap: 2 }]}>
+                  <Eyebrow>{formatDate(h.now)}</Eyebrow>
+                  <H1>
+                    {h.me.display_name ? t("home.hello", { name: h.me.display_name }) : t("home.helloNoName")}
+                  </H1>
+                </View>
+                <Button
+                  kind="icon"
+                  icon="brain"
+                  title={t("mobile.memoryLink")}
+                  onPress={() => navigation.navigate("Memory")}
+                />
               </View>
-              {mode === "placement" ? (
-                <Card>
-                  <H2>{t("home.placementTitle")}</H2>
-                  <P>{t("home.placementText")}</P>
-                  <Button
-                    title={t("home.placementStart")}
-                    onPress={() => navigation.navigate("Practice", { mode: "placement" })}
-                  />
-                </Card>
-              ) : (
-                <Card>
-                  <H2>{t("home.nextLesson")}</H2>
-                  <P>
-                    {t(`modes.${mode}`)} · {t(`modeHelp.${mode}`)}
-                  </P>
-                  <Button title={t("home.start")} onPress={() => navigation.navigate("Practice", { mode })} />
+
+              <Gradient id="home-hero">
+                <View style={styles.between}>
+                  <Eyebrow style={{ color: "rgba(255,255,255,0.75)" }}>{t("home.kicker")}</Eyebrow>
+                  <View style={heroOrb}>
+                    <Icon name={MODE_ICON[mode]} size={26} color="#ffffff" />
+                  </View>
+                </View>
+                <Text style={heroTitle} accessibilityRole="header">
+                  {mode === "placement" ? t("home.placementTitle") : t(`modes.${mode}`)}
+                </Text>
+                <Text style={heroText}>
+                  {mode === "placement" ? t("home.placementText") : t(`modeHelp.${mode}`)}
+                </Text>
+                <View style={styles.row}>
+                  <Pill light icon="clock">
+                    {t("home.lessonLength", { minutes: h.me.profile.daily_minutes || 10 })}
+                  </Pill>
+                  {h.me.profile.cefr && (
+                    <Pill light icon="target">
+                      {h.me.profile.cefr}
+                    </Pill>
+                  )}
+                </View>
+                <HeroButton
+                  title={mode === "placement" ? t("home.placementStart") : t("home.start")}
+                  icon={mode === "placement" ? "arrowRight" : "play"}
+                  onPress={() => navigation.navigate("Practice", { mode })}
+                />
+              </Gradient>
+
+              <Card style={[styles.listRow, { gap: 16 }]}>
+                <Ring
+                  value={h.me.minutes.remaining_seconds}
+                  max={h.me.minutes.allowance_seconds}
+                  size={70}
+                  stroke={8}
+                >
+                  <Text style={{ fontSize: 18, fontWeight: "800", color: colors.text }}>{left}</Text>
+                </Ring>
+                <View style={[styles.grow, { gap: 2 }]}>
+                  <Text style={styles.h2}>{t("home.minutesLabel")}</Text>
+                  <Muted>{t("home.minutesLeft", { minutes: left })}</Muted>
+                </View>
+              </Card>
+
+              <View style={[styles.row, { gap: 12, flexWrap: "nowrap" }]}>
+                <Stat
+                  icon="flame"
+                  tone="accent"
+                  value={String(h.streak_days)}
+                  label={h.streak_days > 0 ? t("home.streak", { count: h.streak_days }) : t("home.noStreak")}
+                />
+                <Stat
+                  icon="repeat"
+                  tone="success"
+                  value={String(h.due_reviews)}
+                  label={
+                    h.due_reviews > 0 ? t("home.dueReviews", { count: h.due_reviews }) : t("home.reviewsNone")
+                  }
+                />
+              </View>
+
+              {examDays !== null && examDays >= 0 && (
+                <Card style={[styles.listRow, { gap: 14 }]}>
+                  <Tile icon="calendar" tone="warning" />
+                  <View style={styles.grow}>
+                    <Text style={styles.h2}>{t("home.examIn", { count: examDays })}</Text>
+                    {h.me.profile.target_band !== null && (
+                      <Muted>{t("home.target", { band: formatBand(h.me.profile.target_band) })}</Muted>
+                    )}
+                  </View>
                 </Card>
               )}
+
               {h.last_report && (
                 <Card>
-                  <H2>{t("home.lastReport")}</H2>
-                  <P>
-                    {formatDate(h.last_report.at)}
-                    {last?.kind === "band" && ` · ${t("report.overall")} ${last.text}`}
-                    {last?.kind === "range" && ` · ${t("report.range", { low: last.low, high: last.high })}`}
-                  </P>
-                  <Button
-                    kind="link"
-                    title={t("home.viewReport")}
-                    onPress={() => navigation.navigate("Report", { id: h.last_report!.session_id })}
+                  <CardHead
+                    title={t("home.lastReport")}
+                    right={<Pill tone="muted">{formatDate(h.last_report.at)}</Pill>}
                   />
+                  <View style={[styles.listRow, { gap: 16 }]}>
+                    <BandRing overall={h.last_report.overall} size={84} />
+                    <View style={[styles.grow, { gap: 6 }]}>
+                      <LastLine overall={h.last_report.overall} />
+                      <Button
+                        kind="link"
+                        title={t("home.viewReport")}
+                        iconRight="arrowRight"
+                        onPress={() => navigation.navigate("Report", { id: h.last_report!.session_id })}
+                      />
+                    </View>
+                  </View>
                 </Card>
               )}
-              <Button
-                kind="link"
-                title={t("mobile.memoryLink")}
-                onPress={() => navigation.navigate("Memory")}
-              />
             </>
           );
         }}
@@ -72,3 +172,58 @@ export function Home({ navigation }: TabProps<"Home">) {
     </Screen>
   );
 }
+
+function LastLine({ overall }: { overall: Overall | null }) {
+  const { t } = useTranslation();
+  const last = overallLabel(overall, formatBand);
+  if (last?.kind === "band")
+    return (
+      <P>
+        {t("report.overall")} {last.text}
+      </P>
+    );
+  if (last?.kind === "range") return <P>{t("report.range", { low: last.low, high: last.high })}</P>;
+  return null;
+}
+
+/** The overall band in a gauge out of 9, or the likely range's midpoint. */
+export function BandRing({ overall, size = 120 }: { overall: Overall | null; size?: number }) {
+  const label = overallLabel(overall, formatBand);
+  const value = overall?.band ?? (overall?.range ? (overall.range[0] + overall.range[1]) / 2 : 0);
+  return (
+    <Ring value={value} max={9} size={size} stroke={Math.round(size / 11)}>
+      <Text style={{ fontSize: size * 0.27, fontWeight: "800", color: colors.text, letterSpacing: -0.5 }}>
+        {label?.kind === "band" ? label.text : label?.kind === "range" ? `${label.low}–${label.high}` : "–"}
+      </Text>
+    </Ring>
+  );
+}
+
+function Stat({ icon, tone, value, label }: { icon: IconName; tone: Tone; value: string; label: string }) {
+  return (
+    <Card style={{ flex: 1, gap: 10, padding: 16 }}>
+      <Tile icon={icon} tone={tone} size={40} />
+      <Text style={{ fontSize: 26, fontWeight: "800", color: colors.text }}>{value}</Text>
+      <Muted>{label}</Muted>
+    </Card>
+  );
+}
+
+function HeroButton({ title, icon, onPress }: { title: string; icon: IconName; onPress: () => void }) {
+  return (
+    <View style={{ alignSelf: "stretch" }}>
+      <Button kind="ghost" large icon={icon} color={colors.primary} title={title} onPress={onPress} />
+    </View>
+  );
+}
+
+const heroTitle = { fontSize: 26, fontWeight: "800" as const, color: "#ffffff", letterSpacing: -0.5 };
+const heroText = { fontSize: 15, lineHeight: 22, color: "rgba(255,255,255,0.85)" };
+const heroOrb = {
+  width: 52,
+  height: 52,
+  borderRadius: 26,
+  backgroundColor: "rgba(255,255,255,0.16)",
+  alignItems: "center" as const,
+  justifyContent: "center" as const,
+};

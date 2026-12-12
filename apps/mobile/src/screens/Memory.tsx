@@ -3,7 +3,27 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { Show, useApi, useAsync } from "../state";
-import { Button, Card, colors, ErrorText, Field, H2, Muted, Options, P, Screen, styles, Toggle } from "../ui";
+import {
+  Bar,
+  Button,
+  Card,
+  CardHead,
+  colors,
+  Divider,
+  ErrorText,
+  Field,
+  Muted,
+  Options,
+  P,
+  Pill,
+  Screen,
+  styles,
+  Tile,
+  Toggle,
+  type Tone,
+} from "../ui";
+
+const STATUS_TONE: Record<string, Tone> = { open: "accent", practising: "warning", fixed: "success" };
 
 export function Memory() {
   const { t } = useTranslation();
@@ -11,7 +31,12 @@ export function Memory() {
   const m = useAsync(() => api.memory(), []);
   return (
     <Screen>
-      <Muted>{t("memory.intro")}</Muted>
+      <Card
+        style={[styles.listRow, { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }]}
+      >
+        <Tile icon="brain" tone="brand" />
+        <Muted style={[styles.grow, { color: colors.ink2 }]}>{t("memory.intro")}</Muted>
+      </Card>
       <Show a={m}>{(d) => <MemoryBody view={d} reload={m.reload} />}</Show>
     </Screen>
   );
@@ -50,11 +75,12 @@ function MemoryBody({ view, reload }: { view: MemoryView; reload: () => void }) 
     <>
       {error && <ErrorText>{error}</ErrorText>}
       <Card>
-        <H2>{t("memory.facts")}</H2>
+        <CardHead title={t("memory.facts")} right={<Pill tone="muted">{String(view.facts.length)}</Pill>} />
         {view.facts.length === 0 && <Muted>{t("memory.noFacts")}</Muted>}
-        {view.facts.map((f) =>
+        {view.facts.map((f, i) =>
           editing === f.id ? (
             <View key={f.id} style={styles.gap}>
+              {i > 0 && <Divider />}
               <Field label={t("memory.edit")} value={draft} onChangeText={setDraft} maxLength={80} />
               <View style={styles.row}>
                 <Button
@@ -71,10 +97,12 @@ function MemoryBody({ view, reload }: { view: MemoryView; reload: () => void }) 
             </View>
           ) : (
             <View key={f.id} style={styles.gap}>
-              <P>{f.text}</P>
+              {i > 0 && <Divider />}
+              <P style={styles.strong}>{f.text}</P>
               <View style={styles.row}>
                 <Button
-                  kind="link"
+                  kind="chip"
+                  icon="edit"
                   title={t("memory.edit")}
                   onPress={() => {
                     setEditing(f.id);
@@ -82,7 +110,9 @@ function MemoryBody({ view, reload }: { view: MemoryView; reload: () => void }) 
                   }}
                 />
                 <Button
-                  kind="link"
+                  kind="chip"
+                  icon="trash"
+                  color={colors.danger}
                   title={t("memory.delete")}
                   onPress={() => void act(() => api.deleteFact(f.id))}
                 />
@@ -92,57 +122,57 @@ function MemoryBody({ view, reload }: { view: MemoryView; reload: () => void }) 
         )}
       </Card>
       <Card>
-        <H2>{t("memory.mistakes")}</H2>
+        <CardHead title={t("memory.mistakes")} />
         {view.mistakes.length === 0 && <Muted>{t("memory.noMistakes")}</Muted>}
-        {view.mistakes.map((m) => (
+        {view.mistakes.map((m, i) => (
           <View key={m.key} style={styles.gap}>
-            <P>
-              <Text style={{ fontWeight: "600" }}>{m.description}</Text>
-              {m.example && (
-                <>
-                  {" · "}
-                  <Text style={{ textDecorationLine: "line-through" }}>{m.example.said}</Text> →{" "}
-                  {m.example.better}
-                </>
-              )}
-            </P>
-            <Muted>
-              {t(`memory.status.${m.status}`)}
-              {m.next_review_at &&
-                m.status !== "fixed" &&
-                ` · ${t("memory.nextReview", { date: formatDate(m.next_review_at) })}`}
-            </Muted>
+            {i > 0 && <Divider />}
+            <View style={styles.between}>
+              <Text style={[styles.strong, styles.grow, { fontSize: 15 }]}>{m.description}</Text>
+              <Pill tone={STATUS_TONE[m.status] ?? "muted"}>{t(`memory.status.${m.status}`)}</Pill>
+            </View>
+            {m.example && (
+              <P>
+                <Text style={{ textDecorationLine: "line-through", color: colors.danger }}>
+                  {m.example.said}
+                </Text>
+                {"  →  "}
+                <Text style={{ color: colors.success, fontWeight: "700" }}>{m.example.better}</Text>
+              </P>
+            )}
+            {m.next_review_at && m.status !== "fixed" && (
+              <Muted>{t("memory.nextReview", { date: formatDate(m.next_review_at) })}</Muted>
+            )}
           </View>
         ))}
       </Card>
       {view.skills.length > 0 && (
         <Card>
-          <H2>{t("memory.skills")}</H2>
+          <CardHead title={t("memory.skills")} />
           {view.skills.map((s) => (
-            <View key={s.skill} style={styles.gap}>
-              <P>{s.label}</P>
+            <View key={s.skill} style={{ gap: 6 }}>
+              <View style={styles.between}>
+                <P style={styles.grow}>{s.label}</P>
+                <Muted>{t("memory.mastery", { percent: Math.round(s.mastery * 100) })}</Muted>
+              </View>
               <View
                 accessibilityRole="progressbar"
                 accessibilityLabel={s.label}
                 accessibilityValue={{ min: 0, max: 100, now: Math.round(s.mastery * 100) }}
-                style={{ height: 8, borderRadius: 4, backgroundColor: colors.selected }}
               >
-                <View
-                  style={{
-                    height: 8,
-                    borderRadius: 4,
-                    width: `${Math.round(s.mastery * 100)}%`,
-                    backgroundColor: colors.primary,
-                  }}
-                />
+                <Bar value={s.mastery} color={s.mastery >= 0.8 ? colors.success : colors.primary} />
               </View>
             </View>
           ))}
         </Card>
       )}
       <Card>
-        <H2>{t("memory.settings")}</H2>
-        {view.settings.level && <P>{t("memory.level", { level: view.settings.level })}</P>}
+        <CardHead
+          title={t("memory.settings")}
+          right={
+            view.settings.level ? <Pill>{t("memory.level", { level: view.settings.level })}</Pill> : null
+          }
+        />
         <Options
           label={t("memory.strictness")}
           options={[0, 1, 2] as const}
@@ -162,7 +192,7 @@ function MemoryBody({ view, reload }: { view: MemoryView; reload: () => void }) 
           value={settings.remember_facts}
           onChange={(v) => void change({ remember_facts: v })}
         />
-        {saved && <Muted>{t("memory.saved")}</Muted>}
+        {saved && <Muted style={{ color: colors.success }}>{t("memory.saved")}</Muted>}
       </Card>
     </>
   );

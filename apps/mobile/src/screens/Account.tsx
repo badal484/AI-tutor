@@ -11,7 +11,32 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth-context";
 import type { TabProps } from "../navigation";
 import { useApi, useMe, useServices } from "../state";
-import { Button, Card, ErrorText, Field, H1, H2, Muted, Options, P, Screen, Toggle } from "../ui";
+import { Text, View } from "react-native";
+import {
+  Avatar,
+  Bar,
+  Button,
+  Card,
+  CardHead,
+  colors,
+  Eyebrow,
+  ErrorText,
+  Field,
+  Muted,
+  Options,
+  P,
+  PageHead,
+  Pill,
+  Screen,
+  styles,
+  Toggle,
+} from "../ui";
+
+/** "free" -> "Free", "pro_monthly" -> "Pro monthly". */
+const planLabel = (code: string) => {
+  const s = code.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 export function Account({ navigation }: TabProps<"Account">) {
   const { t } = useTranslation();
@@ -56,27 +81,53 @@ export function Account({ navigation }: TabProps<"Account">) {
 
   if (deleted)
     return (
-      <Screen>
-        <P>{t("account.deleteRequested")}</P>
+      <Screen top>
+        <Card>
+          <P>{t("account.deleteRequested")}</P>
+        </Card>
       </Screen>
     );
 
+  const used = minutes(me.minutes.used_seconds);
+  const total = minutes(me.minutes.allowance_seconds);
   return (
-    <Screen>
-      <H1>{t("account.title")}</H1>
+    <Screen top>
+      <PageHead title={t("account.title")} />
       {error && <ErrorText>{error}</ErrorText>}
+      <Card style={[styles.listRow, { gap: 14 }]}>
+        <Avatar name={me.display_name ?? me.email ?? ""} size={56} />
+        <View style={[styles.grow, { gap: 2 }]}>
+          <Text style={[styles.h2, { fontSize: 19 }]} numberOfLines={1}>
+            {me.display_name ?? me.email}
+          </Text>
+          {me.email && (
+            <Text style={styles.muted} numberOfLines={1}>
+              {me.email}
+            </Text>
+          )}
+        </View>
+        <Pill>{t("account.planName", { plan: planLabel(me.plan.code) })}</Pill>
+      </Card>
       <Card>
-        <P>{t("account.plan", { plan: me.plan.code })}</P>
+        <Eyebrow>{t("account.plan", { plan: me.plan.code })}</Eyebrow>
+        <Text style={styles.h2}>{t("account.minutesTitle")}</Text>
+        <View style={[styles.row, { alignItems: "baseline", gap: 4 }]}>
+          <Text style={{ fontSize: 34, fontWeight: "800", color: colors.text, letterSpacing: -0.8 }}>
+            {used}
+          </Text>
+          <Text style={styles.muted}>/ {total} min</Text>
+        </View>
+        <Bar value={me.minutes.used_seconds} max={me.minutes.allowance_seconds} height={10} />
         <Muted>
           {t("account.minutes", {
-            used: minutes(me.minutes.used_seconds),
-            total: minutes(me.minutes.allowance_seconds),
+            used,
+            total,
             date: formatDate(me.minutes.period_end),
           })}
         </Muted>
       </Card>
       <Card>
-        <H2>{t("account.profile")}</H2>
+        <CardHead title={t("account.profile")} />
         <Field label={t("onboarding.name")} value={name} onChangeText={setName} maxLength={80} />
         <Options
           label={t("onboarding.dailyMinutes")}
@@ -98,19 +149,30 @@ export function Account({ navigation }: TabProps<"Account">) {
             });
           }}
         />
-        {savedProfile && <Muted>{t("account.saved")}</Muted>}
+        {savedProfile && <Muted style={{ color: colors.success }}>{t("account.saved")}</Muted>}
       </Card>
       <Card>
-        <H2>{t("account.privacy")}</H2>
+        <CardHead title={t("account.privacy")} />
         {ACCOUNT_CONSENTS.map(([kind, label]) => (
           <Toggle key={kind} label={t(label)} value={me.consents[kind]} onChange={(v) => toggle(kind, v)} />
         ))}
-        <Button kind="link" title={t("mobile.memoryLink")} onPress={() => navigation.navigate("Memory")} />
+        <Button
+          kind="link"
+          icon="brain"
+          iconRight="chevronRight"
+          title={t("mobile.memoryLink")}
+          onPress={() => navigation.navigate("Memory")}
+        />
+      </Card>
+      <Card>
+        <CardHead title={t("account.data")} />
+        <Muted>{t("account.dataText")}</Muted>
         {exportText !== null ? (
           <>
             <Muted>{t("account.exportReady")}</Muted>
             <Button
               kind="secondary"
+              icon="download"
               title={t("mobile.shareExport")}
               onPress={() => void guard(() => share("my-data.json", exportText))}
             />
@@ -120,10 +182,14 @@ export function Account({ navigation }: TabProps<"Account">) {
         ) : (
           <Button
             kind="secondary"
+            icon="download"
             title={t("account.export")}
             onPress={() => void guard(async () => setExportId((await api.requestExport()).job_id))}
           />
         )}
+      </Card>
+      <Card style={{ borderColor: colors.dangerSoft, borderWidth: 1.5 }}>
+        <CardHead title={t("account.danger")} />
         <Field
           label={t("account.deleteConfirm")}
           value={confirm}
@@ -132,6 +198,7 @@ export function Account({ navigation }: TabProps<"Account">) {
         />
         <Button
           kind="danger"
+          icon="trash"
           title={t("account.delete")}
           disabled={confirm !== "DELETE"}
           onPress={() =>
@@ -143,7 +210,13 @@ export function Account({ navigation }: TabProps<"Account">) {
           }
         />
       </Card>
-      <Button kind="link" title={t("nav.signOut")} onPress={() => void auth.signOut()} />
+      <Button
+        kind="ghost"
+        icon="logout"
+        color={colors.ink2}
+        title={t("nav.signOut")}
+        onPress={() => void auth.signOut()}
+      />
     </Screen>
   );
 }
