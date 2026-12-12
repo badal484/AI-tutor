@@ -1,3 +1,4 @@
+import { UsageMeter, type UsageBatch } from "../src/core/usage.js";
 import { describe, expect, it } from "vitest";
 import { SupersededError, type TutorApi } from "../src/api/client.js";
 import type { Bootstrap, EndReason, EventKind, TurnIn } from "../src/api/types.js";
@@ -23,12 +24,16 @@ class FakeApi {
     continue: true,
     remaining_s: 3000,
   });
-  async heartbeat(seq: number, billable: number) {
+  usageSent: (UsageBatch | undefined)[] = [];
+  endUsage: UsageBatch[][] = [];
+  async heartbeat(seq: number, billable: number, usage?: UsageBatch) {
     this.beats.push({ seq, billable });
+    this.usageSent.push(usage && structuredClone(usage));
     return this.beat(seq, billable);
   }
-  async end(reason: EndReason, billable: number) {
+  async end(reason: EndReason, billable: number, usage?: UsageBatch[]) {
     this.ended.push({ reason, billable });
+    this.endUsage.push(usage ?? []);
     return {};
   }
   async event(seq: number, kind: EventKind, state: Record<string, unknown>, data?: Record<string, unknown>) {
@@ -74,7 +79,7 @@ class FakeVoice implements Voice {
 
 const tick = () => new Promise((r) => setImmediate(r));
 
-async function setup(b: Bootstrap = bootstrap(), trace?: TurnTrace) {
+async function setup(b: Bootstrap = bootstrap(), trace?: TurnTrace, usage?: UsageMeter) {
   const s = new ManualScheduler();
   const api = new FakeApi();
   const voice = new FakeVoice();
@@ -92,6 +97,7 @@ async function setup(b: Bootstrap = bootstrap(), trace?: TurnTrace) {
     recorder,
     scheduler: s,
     trace,
+    usage,
   });
   ref.c = c;
   await c.start(b);
@@ -196,6 +202,41 @@ describe("SessionController: billing and limits", () => {
     t.tutorDone();
     await t.speak("Quiet.");
     expect(t.voice.said.at(-1)).not.toContain("two minutes");
+  });
+
+  it("sends the lesson's provider usage with heartbeats, again after a lost answer, and the rest at the end", async () => {
+    const meter = new UsageMeter();
+    const t = await setup(bootstrap(), undefined, meter);
+    meter.add("llm_in_tok", "Google", "gemini-2.5-flash", 900);
+    meter.add("stt_s", "deepgram", "flux-general-en", 4.6);
+    let fail = true;
+    t.api.beat = async () => {
+      if (fail) throw new Error("network");
+      return { applied: true, continue: true, remaining_s: 3000 };
+    };
+    t.s.advance(15_000);
+    await tick();
+    const first = t.api.usageSent[0]!;
+    expect(first.batch).toBe(1);
+    expect(first.items).toEqual([
+      { kind: "llm_in_tok", provider: "google", model: "gemini-2.5-flash", quantity: 900 },
+      { kind: "stt_s", provider: "deepgram", model: "flux-general-en", quantity: 4 },
+    ]);
+    meter.add("llm_in_tok", "Google", "gemini-2.5-flash", 100);
+    fail = false;
+    t.s.advance(15_000);
+    await tick();
+    expect(t.api.usageSent[1]).toEqual(first); // the same batch, sent again
+    t.s.advance(15_000);
+    await tick();
+    expect(t.api.usageSent[2]).toEqual({
+      batch: 2,
+      items: [{ kind: "llm_in_tok", provider: "google", model: "gemini-2.5-flash", quantity: 100 }],
+    });
+    await t.c.finish("completed");
+    expect(t.api.endUsage[0]).toEqual([
+      { batch: 3, items: [{ kind: "stt_s", provider: "deepgram", model: "flux-general-en", quantity: 1 }] },
+    ]);
   });
 
   it("says the closing line and ends when the minutes run out", async () => {

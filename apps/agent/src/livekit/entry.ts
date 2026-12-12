@@ -1,3 +1,4 @@
+import { UsageMeter } from "../core/usage.js";
 import { llm, log as lkLog, voice, type JobContext, type VAD } from "@livekit/agents";
 import {
   AudioStream,
@@ -210,6 +211,7 @@ export async function runSession(
   };
 
   const writer = new TurnWriter(api, { onFatal: (e) => controller.fatal(e), log });
+  const usage = new UsageMeter();
   const controller = new SessionController({
     api,
     writer,
@@ -219,6 +221,7 @@ export async function runSession(
     opus: env.TURN_AUDIO_OPUS,
     log,
     trace: sessionTrace,
+    usage,
     summarizer: {
       summarize: (prompt) =>
         sessionTrace.summary(async () => {
@@ -250,6 +253,13 @@ export async function runSession(
     if (m.type === "eou_metrics") controller.metrics("eou", m.endOfUtteranceDelayMs, m.transcriptionDelayMs);
     else if (m.type === "llm_metrics") {
       controller.metrics("llm", m.ttftMs);
+      usage.add("llm_in_tok", m.metadata?.modelProvider ?? m.label, m.metadata?.modelName, m.promptTokens);
+      usage.add(
+        "llm_out_tok",
+        m.metadata?.modelProvider ?? m.label,
+        m.metadata?.modelName,
+        m.completionTokens,
+      );
       sessionTrace.llmCall({
         endMs: m.timestamp,
         durationMs: m.durationMs,
@@ -260,7 +270,17 @@ export async function runSession(
         outputTokens: m.completionTokens,
         cachedTokens: m.promptCachedTokens,
       });
-    } else if (m.type === "tts_metrics") controller.metrics("tts", m.ttfbMs);
+    } else if (m.type === "tts_metrics") {
+      controller.metrics("tts", m.ttfbMs);
+      usage.add("tts_chars", m.metadata?.modelProvider ?? m.label, m.metadata?.modelName, m.charactersCount);
+    } else if (m.type === "stt_metrics") {
+      usage.add(
+        "stt_s",
+        m.metadata?.modelProvider ?? m.label,
+        m.metadata?.modelName,
+        m.audioDurationMs / 1000,
+      );
+    }
   });
   session.on(voice.AgentSessionEventTypes.Error, (ev) => {
     log("voice pipeline error", { error: String(ev.error) });

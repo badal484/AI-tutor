@@ -31,7 +31,12 @@ export class ReportsService {
 
   /** GET /v1/progress: band per criterion per session, from the reports (never recomputed here). */
   async progress(userId: string, from: Date | null, to: Date | null) {
-    const { rows } = await this.db.query<{ session_id: string; mode: string; created_at: Date; body: Record<string, unknown> }>(
+    const { rows } = await this.db.query<{
+      session_id: string;
+      mode: string;
+      created_at: Date;
+      body: Record<string, unknown>;
+    }>(
       `select r.session_id, s.mode, s.created_at, r.body from session_reports r join sessions s on s.id = r.session_id
        where r.user_id = $1 and ($2::timestamptz is null or s.created_at >= $2) and ($3::timestamptz is null or s.created_at < $3)
        order by s.created_at`,
@@ -67,29 +72,46 @@ export class ReportsService {
         [input.turn_id, userId],
       );
       if (!a) throw new ApiError(404, "assessment_not_found", "That answer has no score to dispute");
-      const open = await one<{ n: number }>(q, "select count(*)::int as n from disputes where user_id = $1 and kind = 'score' and status = 'open'", [
-        userId,
-      ]);
+      const open = await one<{ n: number }>(
+        q,
+        "select count(*)::int as n from disputes where user_id = $1 and kind = 'score' and status = 'open'",
+        [userId],
+      );
       if (Number(open?.n ?? 0) >= MAX_OPEN_DISPUTES) {
-        throw new ApiError(429, "too_many_disputes", "You have several disputes waiting already; we'll get to them soon");
+        throw new ApiError(
+          429,
+          "too_many_disputes",
+          "You have several disputes waiting already; we'll get to them soon",
+        );
       }
-      const dup = await one<{ id: string }>(q, "select id from disputes where user_id = $1 and kind = 'score' and turn_id = $2 and status = 'open'", [
-        userId,
-        input.turn_id,
-      ]);
+      const dup = await one<{ id: string }>(
+        q,
+        "select id from disputes where user_id = $1 and kind = 'score' and turn_id = $2 and status = 'open'",
+        [userId, input.turn_id],
+      );
       if (dup) return { dispute_id: dup.id, status: "open", duplicate: true };
       const id = newId();
       await q.query(
         "insert into disputes (id, user_id, kind, assessment_id, turn_id, reason, note) values ($1,$2,'score',$3,$4,$5,$6)",
         [id, userId, a.id, input.turn_id, input.reason, input.note ?? null],
       );
-      await emit(q, "assessment.disputed", a.id, { dispute_id: id, user_id: userId, session_id: a.session_id, turn_id: input.turn_id });
+      await emit(q, "assessment.disputed", a.id, {
+        dispute_id: id,
+        user_id: userId,
+        session_id: a.session_id,
+        turn_id: input.turn_id,
+      });
       return { dispute_id: id, status: "open", duplicate: false };
     });
   }
 
   /** Thumbs up or down on one correction; a thumbs down with "regional_variety" feeds the variety review. */
-  async correctionFeedback(userId: string, turnId: string, idx: number, input: z.infer<typeof CorrectionFeedbackSchema>) {
+  async correctionFeedback(
+    userId: string,
+    turnId: string,
+    idx: number,
+    input: z.infer<typeof CorrectionFeedbackSchema>,
+  ) {
     const owns = await one<{ id: string; session_id: string }>(
       this.db,
       "select id, session_id from turns where id = $1 and user_id = $2",
@@ -118,7 +140,12 @@ export class ReportsService {
 
   /** GET /v1/home: what the app's first screen needs in one call. */
   async home(userId: string) {
-    const last = await one<{ session_id: string; status: string; body: { overall?: unknown }; created_at: Date }>(
+    const last = await one<{
+      session_id: string;
+      status: string;
+      body: { overall?: unknown };
+      created_at: Date;
+    }>(
       this.db,
       "select session_id, status, body, created_at from session_reports where user_id = $1 order by created_at desc limit 1",
       [userId],
@@ -137,7 +164,12 @@ export class ReportsService {
     );
     return {
       last_report: last
-        ? { session_id: last.session_id, status: last.status, overall: last.body.overall ?? null, at: new Date(last.created_at).toISOString() }
+        ? {
+            session_id: last.session_id,
+            status: last.status,
+            overall: last.body.overall ?? null,
+            at: new Date(last.created_at).toISOString(),
+          }
         : null,
       streak_days: streakDays,
       now: this.now().toISOString(),

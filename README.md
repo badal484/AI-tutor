@@ -347,6 +347,15 @@ outbox rows stuck for 20 attempts; and lessons that hit an unrecoverable pipelin
 set to collect no user details, headers, cookies, bodies, query strings or local variables, and each
 event is scrubbed again before it is sent.
 
+**Costs.** Every provider call lands in the usage ledger with its unit cost: the agent reports the live
+lesson's LLM tokens, speech seconds and voice characters with each heartbeat and at the end, and the
+worker writes what scoring an answer, the lesson planner and the memory curator used. Voice seconds are
+priced as LiveKit agent minutes. A nightly job (01:30 IST) adds each day up by provider, kind and plan in
+`cost_daily`, and `ai_cost_usd_total` feeds the daily cost alert. The prices are list-price estimates in
+`apps/api/src/modules/usage/prices.ts`; to change one without a deploy, set app_config
+`usage:unit_costs_usd` to a JSON object such as `{"google:gemini-2.5-flash:llm_out_tok": 0.0000025}`
+(provider, model prefix or `*`, kind). A provider the table doesn't know is still counted, with no cost.
+
 **Traces.** The API, the worker and the agent write OpenTelemetry spans and send them when
 `OTLP_TRACES_URL` (Grafana Tempo) or the Langfuse keys are set; without either, tracing costs nothing.
 A lesson's trace id is its session id written as 32 hex digits, so a learner's complaint leads straight
