@@ -529,6 +529,20 @@ Admin routes (`/admin`, staff role and two-factor): `GET /me`; `GET /users?q=`, 
 
 Errors share one shape: `{"error": {"code", "message", "retryable", "request_id"}}`.
 
+## Backups
+
+- **Database:** turn on point-in-time recovery in Supabase (a paid add-on; it keeps 7 days). On top of
+  it, run `ops/backup/backup-db.sh` weekly from a machine you control, with `DATABASE_URL` and an
+  encrypted `BACKUP_DIR`. It keeps the newest 4 weekly dumps (`KEEP`), so a deleted account leaves the
+  backups within a month; say so in the privacy policy. Restore with
+  `pg_restore --no-owner --dbname "$DATABASE_URL" ai-tutor-<date>.dump` into an empty database.
+- **Audio and exports:** turn on versioning or a lifecycle rule in the storage account (ImageKit or
+  R2) so a mistaken delete can be undone for a few days. Graded sets are not copied elsewhere: a
+  second copy would also have to be deleted when a learner withdraws consent or deletes the account.
+- **Payments:** the nightly `reconcile_billing` job compares subscriptions with each store. Matching
+  Stripe payouts against payments is a monthly check in the Stripe dashboard (Balance, Payouts) for
+  now.
+
 ## Docker
 
 ```bash
