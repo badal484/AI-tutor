@@ -22,4 +22,6 @@ export const config = {
   supabaseAnonKey: env.SUPABASE_ANON_KEY || null,
   /** Where Google sign-in returns to; add it to Supabase Auth's redirect URLs. */
   authRedirect: "aitutor://auth-callback",
+  /** The Android application id, for opening this app's page in Google Play's subscriptions. */
+  androidPackage: "com.aitutor",
 };

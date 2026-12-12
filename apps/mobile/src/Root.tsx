@@ -7,6 +7,7 @@ import { App } from "./App";
 import { authFromConfig } from "./auth";
 import { config } from "./config";
 import { NativeLiveKitTransport } from "./livekit";
+import { IapStore } from "./iap";
 import type { Services } from "./state";
 
 /** The real app: Supabase sign-in, the API from the build settings, LiveKit on native WebRTC. */
@@ -22,6 +23,7 @@ export function Root() {
       },
       openSettings: () => Linking.openSettings(),
       store: { get: (k) => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v) },
+      purchases: new IapStore(),
     }),
     [auth],
   );

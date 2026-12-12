@@ -274,6 +274,16 @@ export const en = {
     opening: "Opening secure checkout…",
     secure: "Payments are handled securely by Stripe.",
     lowMinutes: "You have {{minutes}} minutes left this period.",
+    restore: "Restore purchases",
+    restored: "Your purchases are restored.",
+    nothingToRestore: "There's nothing to restore on this store account.",
+    activated: "Thank you. Your plan is active.",
+    buyOnWeb: "This plan isn't on sale in the app yet.",
+    manageStore: "Manage in {{store}}",
+    manageOnWeb: "You pay by card. Change or cancel it in the web app, on the Plans page.",
+    storeNames: { apple: "App Store", google_play: "Google Play" },
+    storeTerms:
+      "Payment goes through your {{store}} account. The plan renews by itself unless you cancel at least 24 hours before the period ends.",
   },
   mobile: {
     notConfigured: "Sign-in isn't set up in this build yet. Set SUPABASE_URL and SUPABASE_ANON_KEY.",

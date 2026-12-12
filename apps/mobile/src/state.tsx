@@ -1,4 +1,5 @@
 import type { LearnerCoreApi, LiveTransport, Me } from "@ai-tutor/core";
+import type { PurchaseStore } from "./purchases";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, View } from "react-native";
@@ -16,6 +17,8 @@ export interface Services {
   /** Device-local flags, such as the age-check block (AsyncStorage in the app). */
   store: { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void> };
   now?: () => number;
+  /** The App Store or Google Play; absent where the phone can't sell plans (the preview, or no store). */
+  purchases?: PurchaseStore;
 }
 
 export const ServicesContext = createContext<Services | null>(null);

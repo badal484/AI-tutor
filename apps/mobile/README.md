@@ -52,6 +52,13 @@ restart Metro with `npm run start:fresh`, because Metro caches the bundled value
   bundle identifier in Xcode.
 - **Signing**: a release build needs your own Android upload key (`android/app/build.gradle`,
   `signingConfigs`) and an Apple team selected in Xcode. Neither is in the repo.
+- **Store products**: create the subscriptions in App Store Connect and in Play Console (one
+  subscription group on iOS, one subscription with monthly and yearly base plans on Android). Put
+  their ids in the API's `APPLE_PRODUCTS` and `GOOGLE_PLAY_PRODUCTS` settings, for example
+  `plus_month_in=com.aitutor.plus.month.in,plus_year_in=com.aitutor.plus.year.in`. A plan without a
+  store id shows "This plan isn't on sale in the app yet" on that phone. On iOS, add the In-App
+  Purchase capability in Xcode. Purchases need a real store account: a sandbox tester on iOS, or a
+  licence tester and a build uploaded to an internal testing track on Android.
 
 ## Tests
 
@@ -72,5 +79,9 @@ no keys, no phone and no network. CI also compiles the Android debug app on ever
   web app.
 - **Data export**: the file goes to the system share sheet, so the learner can save it to Files,
   Drive or email.
+- **Plans**: Account has a Plans page. On a phone the learner buys through the App Store or Google
+  Play (`react-native-iap`), never by card, as the store rules require. The app sends the receipt to
+  `POST /v1/billing/iap` before it finishes the purchase, so a purchase the server hasn't recorded
+  stays open and comes back with Restore purchases. A plan bought on the web is managed on the web.
 - **Age check block**: kept on the phone in AsyncStorage for 24 hours, like the web app's
   browser flag.
