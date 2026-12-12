@@ -120,7 +120,7 @@ describe("what the API measures", () => {
     const auth = bearer(agentToken(sid, boot.body.epoch as number));
     const cut = { mode: "everyday", cefr: "B1", variant: "stable" };
     const before = await value("tutor_turn_cutoff_total", cut);
-    const send = (body: unknown) =>
+    const send = (body: object) =>
       request(tc!.app).post(`/internal/sessions/${sid}/signals`).set(auth).send(body);
     await send({ kind: "turn_cutoff", cefr: "B1" }).expect(202);
     await send({ kind: "turn_cutoff", cefr: "B1+" }).expect(202); // counted as unknown
