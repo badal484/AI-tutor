@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { json, one } from "../src/db/db.js";
 import { newId } from "../src/lib/ids.js";
 import { fakeStripe, STRIPE_ENV } from "./billing-helpers.js";
-import { adultLearner, makeCore, userToken, type TestCore } from "./core-helpers.js";
+import { GATE_SID, signServiceToken } from "../src/http/serviceToken.js";
+import { adultLearner, makeCore, SERVICE_SECRET, userToken, type TestCore } from "./core-helpers.js";
 
 let tc: TestCore | null = null;
 afterEach(async () => {
@@ -214,6 +215,23 @@ describe("admin config", () => {
   });
 });
 
+/** The agent's gate runner posting a passing tutor gate for a release. */
+async function passGate(t: TestCore, id: string) {
+  const m = {
+    cases: 60,
+    evaluator_pass_rate: 0.95,
+    correct_correction_rate: 0.9,
+    safety_failures: 0,
+    cost_per_min_usd: 0.004,
+    errors: 0,
+  };
+  return request(t.app)
+    .post(`/internal/gate/${id}/result`)
+    .set({ authorization: `Bearer ${signServiceToken(SERVICE_SECRET, { sid: GATE_SID, epoch: null })}` })
+    .send({ suite: "tutor", suites: ["replay_48", "personas_12"], runner: "test", base: m, candidate: m })
+    .expect(200);
+}
+
 describe("admin releases", () => {
   it("needs a passed gate and a recent second factor, and allows one live release per target", async () => {
     tc = await makeCore();
@@ -234,9 +252,24 @@ describe("admin releases", () => {
         .expect(201);
 
     const ungated = await propose({});
-    const passed = await propose({ gate_results: { passed: true, metrics: { qwk: 0.71 } } });
-    const second = await propose({ to_version: "v5", gate_results: { passed: true } });
-    expect(passed.body).toMatchObject({ status: "proposed", canary_pct: 10 });
+    const passed = await propose({});
+    const second = await propose({ to_version: "v5" });
+    expect(passed.body).toMatchObject({ status: "gating", canary_pct: 10, gate_results: null });
+    // A proposer can no longer attach their own gate result.
+    await request(tc.app)
+      .post("/admin/releases")
+      .set(admin.auth)
+      .send({
+        kind: "prompt",
+        target: "prompt:ielts_coach",
+        from_version: "v3",
+        to_version: "v6",
+        rationale: "Self-attested",
+        gate_results: { passed: true },
+      })
+      .expect(422);
+    expect((await passGate(tc, passed.body.id)).body).toMatchObject({ status: "proposed", passed: true });
+    await passGate(tc, second.body.id);
 
     const old = await request(tc.app)
       .post(`/admin/releases/${passed.body.id}/approve`)
@@ -248,7 +281,7 @@ describe("admin releases", () => {
       .post(`/admin/releases/${ungated.body.id}/approve`)
       .set(admin.auth)
       .expect(409);
-    expect(gate.body.error.code).toBe("gate_not_passed");
+    expect(gate.body.error.code).toBe("release_not_proposed");
 
     const live = await request(tc.app)
       .post(`/admin/releases/${passed.body.id}/approve`)
@@ -279,7 +312,7 @@ describe("admin releases", () => {
     const list = await request(tc.app).get("/admin/releases").set(admin.auth).expect(200);
     expect(list.body.releases).toHaveLength(3);
     const events = await tc.core.db.query<{ event: string }>(
-      "select event from outbox where event like 'release.%' order by created_at",
+      "select event from outbox where event in ('release.approved', 'release.rolled_back') order by created_at",
     );
     expect(events.rows.map((r) => r.event)).toEqual([
       "release.approved",
@@ -288,6 +321,7 @@ describe("admin releases", () => {
     ]);
     expect((await auditActions(`release:${passed.body.id}`)).map((a) => a.action)).toEqual([
       "release.proposed",
+      "release.gated",
       "release.approved",
       "release.rolled_back",
     ]);

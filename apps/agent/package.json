@@ -9,7 +9,9 @@
     "download-files": "node dist/src/main.js download-files",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gate": "tsx src/gate/main.ts",
+    "start:gate": "node dist/src/gate/main.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

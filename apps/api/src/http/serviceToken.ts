@@ -47,6 +47,26 @@ declare module "express-serve-static-core" {
   }
 }
 
+/** The service token's sid for the offline gate runner; session ids are UUIDs, so it can't clash. */
+export const GATE_SID = "gate";
+
+/** Guards /internal/gate/*: a token signed for the gate runner, never a session's. */
+export function requireGate(secret: string | undefined) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    try {
+      if (!secret) throw new ApiError(503, "internal_not_configured", "INTERNAL_SERVICE_SECRET is not set");
+      const token = req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+      const claims = verifyServiceToken(secret, token);
+      if (claims.sid !== GATE_SID)
+        throw new ApiError(403, "not_gate_runner", "Token is not for the gate runner");
+      req.service = claims;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
 /** Guards /internal/sessions/:id/*: the token must be for this session. */
 export function requireService(secret: string | undefined) {
   return (req: Request, _res: Response, next: NextFunction): void => {

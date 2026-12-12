@@ -40,8 +40,6 @@ export const ReleaseSchema = z
     to_version: z.string().trim().min(1).max(80),
     rationale: z.string().trim().min(3).max(2000),
     canary_pct: z.number().int().min(0).max(100).optional(),
-    /** The eval gate's result, as the eval CLI writes it ({ passed, metrics, ... }). */
-    gate_results: z.object({ passed: z.boolean() }).loose().optional(),
   })
   .strict();
 export const GradeSchema = z
@@ -364,7 +362,7 @@ export class AdminService {
       const row = await one(
         q,
         `insert into releases (id, kind, target, from_version, to_version, rationale, gate_results, status, canary_pct, salt)
-         values ($1, $2, $3, $4, $5, $6, $7::jsonb, 'proposed', $8, $9) returning *`,
+         values ($1, $2, $3, $4, $5, $6, null, 'gating', $7, $8) returning *`,
         [
           id,
           body.kind,
@@ -372,7 +370,6 @@ export class AdminService {
           body.from_version,
           body.to_version,
           body.rationale,
-          json(body.gate_results ?? null),
           body.canary_pct ?? 10,
           randomBytes(8).toString("hex"),
         ],
@@ -384,6 +381,8 @@ export class AdminService {
         target: `release:${id}`,
         after: row,
       });
+      // The offline gate runs next (releases/gate.ts); approval waits for its result.
+      await emit(q, "release.proposed", id, { release_id: id, kind: body.kind, target: body.target });
       return row;
     });
   }

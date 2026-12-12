@@ -454,7 +454,13 @@ export class PlacementMachine extends Machine {
 
 /** Shared by the LLM-led modes: the correction allowance written into each turn instruction. */
 function correctionLine(m: Machine, c: MachineContext): string {
-  const a = allowance(m.policy, c.cfg.correction_policy, c.mode);
+  return correctionInstruction(m.policy, c.cfg, c.mode);
+}
+
+/** The correction line for a policy state; the offline gate builds replies with the same words. */
+export function correctionInstruction(policy: PolicyState, cfg: RuntimeConfig, mode: Mode): string {
+  const c = { cfg, mode };
+  const a = allowance(policy, cfg.correction_policy, mode);
   const styleOk = c.mode === "interview" || c.mode === "ielts_coach";
   const kinds = styleOk ? "a real error, or a style point as a recast" : "a real error";
   if (a === "explicit") {

@@ -29,9 +29,9 @@ export function Head({ title, sub, children }: { title: string; sub?: ReactNode;
 export function Status({ value }: { value: string }) {
   const tone = /^(active|succeeded|live|upheld|done|passed)$/.test(value)
     ? "good"
-    : /^(past_due|pending|requested|open|canary|proposed|in_grace)$/.test(value)
+    : /^(past_due|pending|requested|open|canary|proposed|gating|in_grace)$/.test(value)
       ? "warn"
-      : /^(failed|rejected|rolled_back|canceled|cancelled|expired|refunded)$/.test(value)
+      : /^(failed|rejected|gate_error|rolled_back|canceled|cancelled|expired|refunded)$/.test(value)
         ? "bad"
         : "";
   return <span className={`status ${tone}`}>{value.replace(/_/g, " ")}</span>;

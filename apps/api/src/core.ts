@@ -18,6 +18,7 @@ import { seedContent } from "./modules/content/repo.js";
 import { type FactCurator, LlmFactCurator, noCurator } from "./modules/memory/facts.js";
 import { LlmPlanPhraser, MemoryPlanner } from "./modules/memory/planner.js";
 import { LearnerMemory } from "./modules/memory/service.js";
+import { GateService } from "./modules/releases/gate.js";
 import { LogNotifier, ResendNotifier, type Notifier } from "./modules/notifications/notifier.js";
 import { ReportsService } from "./modules/reports/service.js";
 import type { LearnerCards } from "./modules/sessions/card.js";
@@ -52,6 +53,7 @@ export interface Core {
   notifier: Notifier;
   billing: BillingService;
   admin: AdminService;
+  gate: GateService;
   workflows: WorkflowDef<JobInput>[];
   workflowDeps: WorkflowDeps;
   queue: JobQueue;
@@ -197,6 +199,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     now,
   };
   const workflows = buildWorkflows(workflowDeps);
+  const gate = new GateService({ db, notifier, now, alertEmail: env.OPS_ALERT_EMAIL });
   const queue = o.queue ? o.queue(db, workflows) : new InlineQueue(db, workflows, { now });
   const dispatcher = new OutboxDispatcher(db, queue, EVENT_ROUTES, now, events);
   const auth = makeUserAuth(
@@ -221,6 +224,7 @@ export async function buildCore(env: Env, c: Container, o: CoreOverrides = {}): 
     notifier,
     billing,
     admin,
+    gate,
     workflows,
     workflowDeps,
     queue,

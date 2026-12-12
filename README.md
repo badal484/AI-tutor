@@ -357,7 +357,21 @@ priced as LiveKit agent minutes. A nightly job (01:30 IST) adds each day up by p
 `usage:unit_costs_usd` to a JSON object such as `{"google:gemini-2.5-flash:llm_out_tok": 0.0000025}`
 (provider, model prefix or `*`, kind). A provider the table doesn't know is still counted, with no cost.
 
-**Releases.** An approved release goes to a canary share of learners (sticky by learner). Every hour
+**Releases.** A proposed release starts in `gating`: approval waits for the offline eval gate, whose
+result the API checks itself (a proposer can't attach one). For a prompt, setting or policy release the
+agent's gate runner replays up to 200 recent answers (from learners who allowed model improvement) and
+12 built-in personas through the stable and candidate prompts, has a judge model grade every reply, and
+posts both sets of metrics; the gate fails if the candidate's pass rate or correct-correction rate drops
+by more than 2 points, its cost per minute rises over 10%, or any reply is unsafe, and errors with fewer
+than 50 judged replies. Run it on a schedule (every 15 minutes, say) from the agent image:
+`node dist/src/gate/main.js` (`npm run gate` in development), with `API_BASE_URL`,
+`INTERNAL_SERVICE_SECRET` and `GOOGLE_API_KEY` (`GATE_JUDGE_MODEL` picks the judge, default
+`gemini-2.5-flash`). A calibration release is gated from the scoring harness:
+`npm run eval -- --split locked --baseline <stable report> --gate-release <release id> --api <API URL>`
+(within-half agreement may drop by at most 10 points, and the harness's own checks must pass). A release
+with no gate result after a day becomes `gate_error`; `OPS_ALERT_EMAIL` hears every gate result.
+
+An approved release goes to a canary share of learners (sticky by learner). Every hour
 the `canary_guard` job compares the canary with stable sessions in the same modes, from the start of
 the canary: score disputes, lessons left in the first two minutes, thumbs down on a lesson, "that wasn't
 wrong" on corrections and cut-offs, each with a sequential test that stays valid however often it looks
