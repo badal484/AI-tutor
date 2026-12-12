@@ -69,15 +69,15 @@ const report: Report = {
 };
 
 describe("sign-in", () => {
-  it("emails a code and signs in with it", async () => {
+  it("signs in with Google, the only way in", async () => {
     const server = new FakeServer().on("GET /v1/me", { body: me() }).on("GET /v1/home", { body: home() });
     const auth = new FakeAuth(null);
     renderApp("/", { server, auth });
-    await userEvent.type(await screen.findByLabelText("Email"), "asha@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
-    expect(auth.sentTo).toEqual(["asha@example.com"]);
-    await userEvent.type(screen.getByLabelText("Code"), "123456");
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const google = await screen.findByRole("button", { name: "Continue with Google" });
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(google);
+    expect(auth.googleStarts).toBe(1);
     expect(await screen.findByText("Hello, Asha")).toBeTruthy();
   });
 });

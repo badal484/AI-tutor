@@ -60,7 +60,8 @@ export class FakeServer {
 export class FakeAuth implements AuthClient {
   readonly configured = true;
   private listeners = new Set<(u: AuthUser | null) => void>();
-  sentTo: string[] = [];
+  /** How many times the Google sign-in was started. */
+  googleStarts = 0;
   constructor(public current: AuthUser | null = { id: "u1", email: "asha@example.com" }) {}
   user = async () => this.current;
   token = async () => (this.current ? "tok" : null);
@@ -68,9 +69,11 @@ export class FakeAuth implements AuthClient {
     this.listeners.add(cb);
     return () => void this.listeners.delete(cb);
   }
-  sendCode = async (email: string) => void this.sentTo.push(email);
-  verifyCode = async () => this.set({ id: "u1", email: this.sentTo[0] ?? null });
-  google = async () => undefined;
+  /** Google sign-in in tests: counts the start and signs in as Asha straight away. */
+  google = async () => {
+    this.googleStarts++;
+    this.set({ id: "u1", email: "asha@example.com" });
+  };
   signOut = async () => this.set(null);
   private set(u: AuthUser | null) {
     this.current = u;

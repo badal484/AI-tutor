@@ -52,12 +52,12 @@ export function Home() {
                   )}
                 </div>
                 {needsPlacement ? (
-                  <Link className="button lg" to="/practice?mode=placement">
+                  <Link className="button accent lg" to="/practice?mode=placement">
                     {t("home.placementStart")}
                     <Icon name="arrowRight" />
                   </Link>
                 ) : (
-                  <Link className="button lg" to={`/practice?mode=${mode}`}>
+                  <Link className="button accent lg" to={`/practice?mode=${mode}`}>
                     <Icon name="play" size={18} />
                     {t("home.start")}
                   </Link>
@@ -72,13 +72,13 @@ export function Home() {
               </div>
             </section>
 
-            <div className="grid-3">
-              <section className="card stat-card">
+            <section className="card stats-strip" aria-label={t("home.kicker")}>
+              <div className="stat">
                 <Ring
                   value={h.me.minutes.remaining_seconds}
                   max={h.me.minutes.allowance_seconds}
-                  size={72}
-                  stroke={8}
+                  size={52}
+                  stroke={6}
                 >
                   <b>{left}</b>
                 </Ring>
@@ -86,10 +86,10 @@ export function Home() {
                   <div className="value sm">{t("home.minutesLabel")}</div>
                   <p className="label">{t("home.minutesLeft", { minutes: left })}</p>
                 </div>
-              </section>
-              <section className="card stat-card">
+              </div>
+              <div className="stat">
                 <span className="tile accent">
-                  <Icon name="flame" size={22} />
+                  <Icon name="flame" size={20} />
                 </span>
                 <div>
                   <div className="value">{h.streak_days}</div>
@@ -97,10 +97,10 @@ export function Home() {
                     {h.streak_days > 0 ? t("home.streak", { count: h.streak_days }) : t("home.noStreak")}
                   </p>
                 </div>
-              </section>
-              <section className="card stat-card">
+              </div>
+              <div className="stat">
                 <span className="tile success">
-                  <Icon name="repeat" size={22} />
+                  <Icon name="repeat" size={20} />
                 </span>
                 <div>
                   <div className="value">{h.due_reviews}</div>
@@ -110,11 +110,11 @@ export function Home() {
                       : t("home.reviewsNone")}
                   </p>
                 </div>
-              </section>
+              </div>
               {examDays !== null && examDays >= 0 && (
-                <section className="card stat-card">
+                <div className="stat">
                   <span className="tile warning">
-                    <Icon name="calendar" size={22} />
+                    <Icon name="calendar" size={20} />
                   </span>
                   <div>
                     <div className="value">{examDays}</div>
@@ -124,9 +124,9 @@ export function Home() {
                         ` · ${t("home.target", { band: formatBand(h.me.profile.target_band) })}`}
                     </p>
                   </div>
-                </section>
+                </div>
               )}
-            </div>
+            </section>
 
             {h.last_report && (
               <section className="card">

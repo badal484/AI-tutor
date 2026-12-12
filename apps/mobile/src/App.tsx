@@ -157,17 +157,23 @@ function Tabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+        // No fixed height: the navigator adds the device's bottom inset itself, so the bar fits phones
+        // with and without a home indicator.
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
-          height: 84,
-          paddingTop: 8,
+          paddingTop: 6,
         },
         tabBarIcon: ({ color, focused }) => (
-          <Icon name={TAB_ICON[route.name]} size={24} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+          <Icon
+            name={TAB_ICON[route.name]}
+            size={24}
+            color={focused ? colors.primary : color}
+            strokeWidth={focused ? 2.2 : 1.8}
+          />
         ),
       })}
     >

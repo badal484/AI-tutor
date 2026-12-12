@@ -3,14 +3,12 @@ export interface AuthUser {
   email: string | null;
 }
 
-/** Sign-in for learners (LLD: Supabase Auth, Google or an emailed code). Swappable for tests. */
+/** Sign-in for learners: Supabase Auth with Google only. Swappable for tests. */
 export interface AuthClient {
   readonly configured: boolean;
   user(): Promise<AuthUser | null>;
   token(): Promise<string | null>;
   onChange(cb: (u: AuthUser | null) => void): () => void;
-  sendCode(email: string): Promise<void>;
-  verifyCode(email: string, code: string): Promise<void>;
   google(): Promise<void>;
   signOut(): Promise<void>;
 }
@@ -25,8 +23,6 @@ export const unconfiguredAuth: AuthClient = {
   user: async () => null,
   token: async () => null,
   onChange: () => () => undefined,
-  sendCode: notSetUp,
-  verifyCode: notSetUp,
   google: notSetUp,
   signOut: async () => undefined,
 };
